@@ -119,7 +119,11 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem;min-height:36p
 .recbtn{display:block;width:100%;text-align:left;margin-top:8px;background:transparent;border:1px dashed #6b5a1e;color:var(--text);font-size:.88rem;min-height:40px;padding:6px 10px}
 .oro,.card .recbtn b,.card.ejok .recbtn b,.card.ejok .oro{color:var(--amber)}
 .lnk{background:none;border:none;padding:0;min-height:34px;color:var(--blue);font:inherit;text-decoration:underline;text-underline-offset:3px;text-align:left}
-.card.hecho{border-color:var(--accent)}.bisep{border-top:1px dashed var(--border2);margin:12px 0}
+.card.hecho{border-color:var(--accent)}
+.lista>div.edrow{display:block;padding:10px;margin:4px 0 8px;background:var(--surface2);border-radius:10px;border-bottom:none}
+.busres{display:flex;flex-direction:column;gap:4px;margin:6px 0 4px;max-height:320px;overflow-y:auto}
+.busit{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;min-height:44px;padding:8px 12px}
+.busit span:first-child{flex:1;min-width:0}.bisep{border-top:1px dashed var(--border2);margin:12px 0}
 /* Arrastrar a la izquierda para borrar (comidas) */
 .desl{position:relative;overflow:hidden;touch-action:pan-y}
 .lista>div.desl{display:block;padding:0}
@@ -255,8 +259,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.42';
+const APP_VERSION='1.43';
 const APP_CAMBIOS=[
+  {v:'1.43',f:'28/11',h:'16:30',c:[{n:3,t:'Dieta: tocá cualquier comida para cambiarle los gramos (las calorías, macros y vitaminas se recalculan solas) o pasarla a otra comida del día. Y en "+ Agregar" podés buscar cualquier cosa que ya comiste (🔎) y agregarla con un toque; después le ajustás los gramos.'}]},
   {v:'1.42',f:'27/11',h:'19:35',c:[{n:2,t:'Entreno: el peso y las repeticiones que aparecen puestos son los de esa misma serie la vez anterior (serie 1 con la serie 1, serie 2 con la 2…). Y ya no te dice que bajes de peso cuando la vez anterior habías subido.'}]},
   {v:'1.41',f:'22/11',h:'17:50',c:[{n:2,t:'Comparar fotos: ahora apretás la foto y la arrastrás directamente, sin botones. Con dos dedos la agrandás o achicás. Un toque sin mover sigue eligiendo esa foto.'}]},
   {v:'1.40',f:'22/11',h:'17:30',c:[{n:2,t:'Comparar fotos: tocá ✋ Mover y acomodá cada foto con el dedo (con dos dedos la agrandás o achicás) para que queden alineadas. Se guarda sola; ↺ las vuelve al centro.'}]},
@@ -1012,6 +1017,44 @@ const nombreComida=c=>String(c.n||'').replace(PREF_RE,'');
 const momentoDeHora=h=>h>=4&&h<14?'desayuno':h>=14&&h<18?'almuerzo':h>=18&&h<22?'merienda':'cena';
 const momentoAhora=()=>momentoDeHora(horaAR());
 let agregarEn='';
+// ── EDITAR UNA COMIDA (27/11, él: "dejame editar gr en las comidas"): tocándola se abre para cambiar los gramos (o la cantidad
+// si no tiene gramos en el nombre) y en qué comida va. Calorías, macros y vitaminas se recalculan en proporción. ──
+let editCom='';
+const RE_GR=/(\d+(?:[.,]\d+)?)(\s*g\b)/;
+function gramosDe(n){const m=String(n||'').match(RE_GR);return m?parseFloat(m[1].replace(',','.')):null;}
+function escalarComida(c,r,nuevoN){const o=Object.assign({},c);delete o.id;o.n=nuevoN;
+  o.kcal=Math.round((num(c.kcal)||0)*r);for(const k of ['p','c','g'])if(c[k]!=null)o[k]=Math.round(num(c[k])*r*10)/10;
+  if(c.mi){o.mi={};for(const k in c.mi)o.mi[k]=Math.round((num(c.mi[k])||0)*r*100)/100;}return o;}
+function nombreConGramos(n,g){const t=fmtKg(g).replace(/\./g,'');return RE_GR.test(n)?n.replace(RE_GR,t+'$2'):n+' ('+t+' g)';}
+function abrirEdCom(id){if(Date.now()-_swClick<400)return;editCom=editCom===id?'':id;pintar();setTimeout(()=>{const el=$('ed-q');if(el){el.focus();el.select();}},60);}
+function htmlEdCom(c){const g0=gramosDe(c.n),q=g0!=null?g0:1;
+  return `<div class="edrow"><div class="row" style="flex-wrap:nowrap;gap:8px">
+    <div class="campo"><label for="ed-q">${g0!=null?'Gramos':'Cantidad (×)'}</label><input id="ed-q" inputmode="decimal" value="${esc(String(q).replace('.',','))}" data-base="${q}" oninput="vistaEdCom('${c.id}')"></div>
+    <div class="campo"><label for="ed-m">Comida</label><select id="ed-m">${MOMENTOS.map(([k,n])=>`<option value="${k}" ${momentoDe(c)===k?'selected':''}>${n}</option>`).join('')}</select></div></div>
+    <div class="mu" id="ed-vista" style="margin:6px 0">${fmt(num(c.kcal))} cal · P ${fmt(num(c.p))} g</div>
+    <div class="row" style="gap:8px"><button class="pri" style="flex:1" onclick="guardarEdCom('${c.id}')">Guardar</button><button style="flex:1" onclick="editCom='';pintar()">Cancelar</button></div></div>`;}
+function vistaEdCom(id){const c=S.comidas[id],el=$('ed-q'),v=$('ed-vista');if(!c||!el||!v)return;const q=num(el.value),b=num(el.dataset.base)||1;
+  if(!(q>0)){v.textContent='Poné un número';return;}const r=q/b;v.textContent=`${fmt((num(c.kcal)||0)*r)} cal · P ${fmt((num(c.p)||0)*r)} g`;}
+function guardarEdCom(id){const c=S.comidas[id],el=$('ed-q');if(!c||!el)return;const q=num(el.value),b=num(el.dataset.base)||1;
+  if(!(q>0)){toast('Poné los gramos','err');return;}
+  const g0=gramosDe(c.n),r=q/b,n=g0!=null?nombreConGramos(c.n,q):(r===1?c.n:String(c.n).replace(/\s*\(×[\d.,]+\)$/,'')+' (×'+fmtKg(q)+')');
+  const o=r===1?Object.assign({},c,{n}):escalarComida(c,r,n);delete o.id;
+  const m=$('ed-m')?$('ed-m').value:momentoDe(c);o.m=m;
+  document.activeElement&&document.activeElement.blur();editCom='';guardar('comidas/'+id,o);toast('Guardado: '+fmt(o.kcal)+' cal');}
+// ── AGREGAR ALGO QUE YA COMIÓ: busca en todo lo cargado (sin repetir), lo agrega con los gramos de la última vez
+// y abre el editor para cambiar los gramos. ──
+const baseNombre=n=>nombreComida({n}).replace(/\s*\([^)]*\d[^)]*\)\s*/g,' ').replace(/\s+/g,' ').trim();
+function comidasUsadas(){const m={};for(const c of lista(S.comidas)){if(!c.n||!(num(c.kcal)>0||c.mi))continue;const k=normN(baseNombre(c.n));if(!m[k])m[k]={cant:0,ult:c};m[k].cant++;if((c.t||0)>(m[k].ult.t||0))m[k].ult=c;}
+  return Object.values(m).sort((a,b)=>b.cant-a.cant||((b.ult.t||0)-(a.ult.t||0)));}
+function htmlBusqueda(q,k){const t=normN(q).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const xs=comidasUsadas().filter(x=>!t||normN(x.ult.n).normalize('NFD').replace(/[\u0300-\u036f]/g,'').includes(t)).slice(0,t?12:8);
+  if(!xs.length)return '<div class="mu" style="padding:6px 0">No encontré nada con eso. Cargalo a mano abajo.</div>';
+  return xs.map(x=>`<button class="busit" onclick="agregarDeHist('${x.ult.id}','${k}')"><span>${esc(nombreComida(x.ult))}</span><span class="mu">${fmt(num(x.ult.kcal))} cal</span></button>`).join('');}
+function buscarComida(k){const el=$('bus-res'),q=$('c-bus');if(el&&q)el.innerHTML=htmlBusqueda(q.value,k);}
+function agregarDeHist(id,m){const c=S.comidas[id];if(!c)return;const mm=m||momentoDe(c),o=Object.assign({},c);delete o.id;
+  o.f=diaParaComida(diaDieta||hoy(),mm);o.t=Date.now();o.m=mm;o.n=nombreComida(c);const nid=nuevoId();agregarEn='';editCom=nid;
+  document.activeElement&&document.activeElement.blur();guardar('comidas/'+nid,o);toast('Agregado: ajustá los gramos si hace falta');
+  setTimeout(()=>{const el=$('ed-q');if(el){el.scrollIntoView({block:'center'});el.focus();el.select();}},120);}
 // Anillo de un día: cuánto de la meta de calorías se comió (verde hasta la meta, ámbar si se pasó más de 10%).
 function anillo(f,sel){
   const t=totales(comidasDe(f)),m=meta('kcal',f),pct=m?Math.min(100,Math.round(t.kcal/m*100)):(t.kcal?100:0);
@@ -1252,9 +1295,11 @@ function pDieta(){
       <button class="chico ${agregarEn===k?'':'agr'}" onclick="agregarEn=agregarEn==='${k}'?'':'${k}';pintar()">${agregarEn===k?'Cerrar':'+ Agregar'}</button></div>
     ${fz.length?`<div class="lista">${fz.map(x=>`<div><span class="gr fantasma">${esc(x.n)}<span class="plantag">plan</span><br><span class="mu">${fmt(num(x.kcal))} cal · P ${fmt(num(x.p))} · C ${fmt(num(x.c))} · G ${fmt(num(x.g))}</span></span><button class="chico" style="min-height:44px" onclick="comerPlan('${f}',${x.i})" aria-label="Comí esto">✓</button></div>`).join('')}</div>
       ${fz.length>1?`<button class="chico" style="width:100%;margin-top:6px;min-height:44px" onclick="comerPlan('${f}','${k}')">✓ Comí todo esto</button>`:''}`:''}
-    ${g.length?`<div class="lista">${g.map(c=>`<div class="desl" data-del="comidas/${c.id}"><button class="dbor" onclick="borrarDesl(this.parentNode)">🗑 Borrar</button><div class="dcont"><span class="gr">${esc(nombreComida(c))}<br><span class="mu">${fmt(num(c.kcal))} cal · P ${fmt(num(c.p))} · C ${fmt(num(c.c))} · G ${fmt(num(c.g))}</span></span><button class="x" onclick="borrar('comidas/${c.id}','¿Borrar ${esc(nombreComida(c)).replace(/'/g,'')}?')" aria-label="Borrar">✕</button></div></div>`).join('')}</div>`:''}
+    ${g.length?`<div class="lista">${g.map(c=>`<div class="desl" data-del="comidas/${c.id}"><button class="dbor" onclick="borrarDesl(this.parentNode)">🗑 Borrar</button><div class="dcont" onclick="abrirEdCom('${c.id}')" style="cursor:pointer"><span class="gr">${esc(nombreComida(c))}<br><span class="mu">${fmt(num(c.kcal))} cal · P ${fmt(num(c.p))} · C ${fmt(num(c.c))} · G ${fmt(num(c.g))}${editCom===c.id?'':' · <span style="color:var(--blue)">✎</span>'}</span></span><button class="x" onclick="event.stopPropagation();borrar('comidas/${c.id}','¿Borrar ${esc(nombreComida(c)).replace(/'/g,'')}?')" aria-label="Borrar">✕</button></div></div>${editCom===c.id?htmlEdCom(c):''}`).join('')}</div>`:''}
     ${agregarEn===k?`<div style="margin-top:10px">
-      ${fr.length?`<div class="mu" style="margin-bottom:6px">Con un toque</div><div class="row" style="margin-bottom:10px">${fr.map(c=>`<button class="chip" onclick="repetirComida('${c.id}','${k}')">${esc(nombreComida(c))}</button>`).join('')}</div>`:''}
+      <label for="c-bus">🔎 Algo que ya comiste</label><input id="c-bus" placeholder="Ej: churrasco, pan, barras…" oninput="buscarComida('${k}')" autocomplete="off">
+      <div id="bus-res" class="busres">${htmlBusqueda('',k)}</div>
+      <div class="mu" style="margin:12px 0 6px">O cargalo a mano:</div>
       <label for="c-n">Qué comiste</label><input id="c-n" placeholder="Pollo con arroz">
       <div class="grid2" style="margin-top:8px">
         <div><label for="c-kcal">Calorías</label><input id="c-kcal" inputmode="numeric"></div>
