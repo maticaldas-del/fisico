@@ -212,6 +212,10 @@ body.flash::after{content:'';position:fixed;inset:0;z-index:250;pointer-events:n
 .ent .sinfoto{display:flex;align-items:center;justify-content:center;background:var(--surface2);font-size:1.5rem;margin:0}
 .estado{font-size:.75rem;color:var(--muted);text-align:center;margin-top:6px}
 #descanso{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));z-index:60;display:none;align-items:center;gap:6px;padding:8px 12px;background:var(--surface2);border-top:1px solid var(--accent)}
+#descanso{overflow:hidden}
+#d-prog{position:absolute;left:0;top:0;bottom:0;width:100%;background:rgba(74,222,128,.18);border-top:3px solid var(--accent);transition:width .25s linear;pointer-events:none;z-index:0}
+#descanso>*:not(#d-prog){position:relative;z-index:1}
+#descanso.fin #d-prog{display:none}
 #descanso #d-txt{flex:1;white-space:nowrap;overflow:hidden;font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums}
 #descanso button{padding:4px 10px;min-height:44px}
 #descanso.fin{background:var(--accent);color:var(--accent-dark)}
@@ -239,6 +243,7 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
   <button data-p="ajustes" onclick="ir('ajustes')"><span>⚙️</span>Ajustes</button>
 </nav>
 <div id="descanso" role="timer" aria-live="polite">
+  <div id="d-prog"></div>
   <span id="d-txt"></span>
   <button class="chico" id="d-menos" onclick="sumarDescanso(-30)">−30 s</button>
   <button class="chico" id="d-mas" onclick="sumarDescanso(30)">+30 s</button>
@@ -259,8 +264,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.43';
+const APP_VERSION='1.44';
 const APP_CAMBIOS=[
+  {v:'1.44',f:'30/11',h:'21:10',c:[{n:1,t:'La barra del descanso ahora es verde y se va achicando a medida que pasa el tiempo: de un vistazo ves cuánto falta. Con +30 s y −30 s se ajusta.'}]},
   {v:'1.43',f:'28/11',h:'16:30',c:[{n:3,t:'Dieta: tocá cualquier comida para cambiarle los gramos (las calorías, macros y vitaminas se recalculan solas) o pasarla a otra comida del día. Y en "+ Agregar" podés buscar cualquier cosa que ya comiste (🔎) y agregarla con un toque; después le ajustás los gramos.'}]},
   {v:'1.42',f:'27/11',h:'19:35',c:[{n:2,t:'Entreno: el peso y las repeticiones que aparecen puestos son los de esa misma serie la vez anterior (serie 1 con la serie 1, serie 2 con la 2…). Y ya no te dice que bajes de peso cuando la vez anterior habías subido.'}]},
   {v:'1.41',f:'22/11',h:'17:50',c:[{n:2,t:'Comparar fotos: ahora apretás la foto y la arrastrás directamente, sin botones. Con dos dedos la agrandás o achicás. Un toque sin mover sigue eligiendo esa foto.'}]},
@@ -975,13 +981,16 @@ function soltarPantalla(){try{_wake&&_wake.release();}catch(_){}_wake=null;}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(_descFin){pedirPantalla();tickDescanso();}}});
 function avisarFondo(){try{if(document.visibilityState==='visible'||!('Notification' in window)||Notification.permission!=='granted')return;
   navigator.serviceWorker&&navigator.serviceWorker.getRegistration().then(r=>r&&r.showNotification('💪 ¡A la próxima serie!',{body:'Terminó el descanso.',tag:'descanso',renotify:true,vibrate:[400,150,400],icon:'icon.svg'})).catch(()=>{});}catch(_){}}
-function guardarDesc(){try{_descFin?localStorage.setItem(DESC_KEY,String(_descFin)):localStorage.removeItem(DESC_KEY);}catch(_){}}
+// _descTot = cuánto dura el descanso entero (para la barra que se achica). Se guarda junto con la hora de fin.
+let _descTot=0;
+function guardarDesc(){try{if(_descFin){localStorage.setItem(DESC_KEY,String(_descFin));localStorage.setItem(DESC_KEY+'_t',String(_descTot));}else{localStorage.removeItem(DESC_KEY);localStorage.removeItem(DESC_KEY+'_t');}}catch(_){}}
 function correrDescanso(){clearInterval(_descInt);_descInt=setInterval(tickDescanso,250);tickDescanso();}
 function empezarDescanso(seg){
+  _descTot=seg*1000;
   prepararAudio();desbloquearBeep();sonarDescansoLargo(seg);programarPush(seg);_sonado=false;_descFin=Date.now()+seg*1000;guardarDesc();pedirPantalla();correrDescanso();
   try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});}catch(_){}
 }
-function sumarDescanso(s){if(!_descFin)return;const base=_sonado?Date.now():_descFin;_sonado=false;pararAlarma();_descFin=Math.max(Date.now()+1000,base+s*1000);guardarDesc();pedirPantalla();sonarDescansoLargo((_descFin-Date.now())/1000);programarPush((_descFin-Date.now())/1000);tickDescanso();}
+function sumarDescanso(s){if(!_descFin)return;const yaTermino=_sonado,base=_sonado?Date.now():_descFin;_sonado=false;pararAlarma();_descFin=Math.max(Date.now()+1000,base+s*1000);_descTot=yaTermino?_descFin-Date.now():Math.max(_descFin-Date.now(),_descTot+s*1000);guardarDesc();pedirPantalla();sonarDescansoLargo((_descFin-Date.now())/1000);programarPush((_descFin-Date.now())/1000);tickDescanso();}
 function cortarDescanso(){if(_descFin&&!_sonado)cancelarPush();pararAlarma();pararLargo();sesionAudio('ambient');_descFin=0;_sonado=false;clearInterval(_descInt);_descInt=null;guardarDesc();soltarPantalla();tickDescanso();}
 // Alarma fuerte: pita cada 1,5 s durante 20 s y la pantalla parpadea en verde, hasta que toque la pantalla.
 let _alarmaInt=null;
@@ -993,6 +1002,7 @@ function tickDescanso(){
   if(!_descFin){el.style.display='none';document.body.classList.remove('con-desc');return;}
   el.style.display='flex';document.body.classList.add('con-desc');
   const falta=Math.ceil((_descFin-Date.now())/1000);
+  const pr=$('d-prog');if(pr)pr.style.width=(falta>0&&_descTot?Math.max(0,Math.min(100,(_descFin-Date.now())/_descTot*100)):0).toFixed(2)+'%';
   if(falta>0){el.className='';$('d-txt').textContent='⏱️ '+mmss(falta);$('d-menos').style.display='';return;}
   el.className='fin';$("d-txt").textContent="💪 ¡Otra serie!";$('d-menos').style.display='none';
   if(!_sonado){_sonado=true;soltarPantalla();
@@ -1000,7 +1010,7 @@ function tickDescanso(){
   if(falta<-60)cortarDescanso();
 }
 // Si la app se recargó en medio de un descanso, sigue donde estaba.
-(function(){try{const f=Number(localStorage.getItem(DESC_KEY)||0);if(f&&f>Date.now()-60000){_descFin=f;_sonado=f<=Date.now();window.addEventListener('load',correrDescanso);}}catch(_){}})();
+(function(){try{const f=Number(localStorage.getItem(DESC_KEY)||0);if(f&&f>Date.now()-60000){_descFin=f;_descTot=Number(localStorage.getItem(DESC_KEY+'_t')||0)||Math.max(1000,f-Date.now());_sonado=f<=Date.now();window.addEventListener('load',correrDescanso);}}catch(_){}})();
 
 // ── DIETA ──
 // Momentos del día. Cada comida guarda m (desayuno|almuerzo|merienda|cena|colacion). Las viejas sin m se ubican
