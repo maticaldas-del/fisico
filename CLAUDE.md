@@ -107,7 +107,7 @@ En la nube no hay Chrome: se usa `tools/fisico.py`, que habla directo con la bas
 - 31/10/2026: se guarda TODO (ejercicios, pesos, series, comidas, medidas, fotos) y se tiene que poder ver después.
 - 01/11/2026: la Dieta se parece a la app que usaba antes (MyFitnessPal): semana con círculos, racha, calorías que restan, carbos/grasas/proteínas lado a lado y comidas por Desayuno/Almuerzo/Merienda/Cena/Colaciones.
 - 01/11/2026: no hay pantalla Inicio (era lo mismo que Dieta): la app arranca en Dieta, con el peso arriba. Botones: Dieta, Peso, Entreno, Fotos, Ajustes. Nada repetido.
-- 01/11/2026: las metas (calorías, proteína, carbohidratos, grasas) las pone Claude con criterio; él corrige si quiere. Objetivo: hipertrofia y definición, bajar 0,5-0,7 kg por semana. 03/11: él eligió 1600 kcal entrenando pesado. 09/11: proteína 145 g (1,8 g/kg), metas P 145, C 140, G 50; si 2 semanas seguidas pierde fuerza o energía, volver a 1700 los días de gimnasio. 22/11 (eligió él): bajar LENTO y recuperar músculo: 1800 kcal, P 150, C 175, G 55, pesoMeta 76, ritmo 0,4 kg/semana.
+- 01/11/2026: las metas (calorías, proteína, carbohidratos, grasas) las pone Claude con criterio; él corrige si quiere. Objetivo: hipertrofia y definición, bajar 0,5-0,7 kg por semana. 03/11: él eligió 1600 kcal entrenando pesado. 09/11: proteína 145 g (1,8 g/kg), metas P 145, C 140, G 50; si 2 semanas seguidas pierde fuerza o energía, volver a 1700 los días de gimnasio. 22/11 (eligió él): bajar LENTO y recuperar músculo: 1800 kcal, P 150, C 175, G 55, pesoMeta 76, ritmo 0,4 kg/semana. 30/11: él dice que en volumen come 2200 y sube (mantenimiento real ≈ 2000-2100); con 1800 la semana del 22-29/11 subió 0,6 kg → desde 01/12: 1700 kcal, P 150, C 160, G 50 (metasHist guarda las de 1800 hasta 30/11).
 - 31/10/2026: peso en kilos con un decimal.
 - 31/10/2026: al anotar una serie, la app avisa si superó la última vez (más peso, o el mismo peso con más repeticiones).
 - 31/10/2026: lo que come lo pasa por el chat y lo carga Claude.
@@ -119,7 +119,7 @@ En la nube no hay Chrome: se usa `tools/fisico.py`, que habla directo con la bas
 - 15/11/2026: EL DÍA SE CARGA ENTERO CON EL PLAN, como si lo hubiera comido (pidió: "pone el día siempre anotado como si hubiera
   comido eso; si como otra cosa te aviso"). En el primer mensaje del día, cargar todas las comidas del plan que falten como reales.
   Cuando avisa otra cosa, REEMPLAZAR lo de esa comida (borrar lo del plan de esa comida y cargar lo real) y decirle cuánto le queda.
-  Plan (22/11, ≈1804 kcal, P 175): desayuno lo de siempre; almuerzo milanesa de pollo al horno 180 g + ensalada + pan francés 70 g; merienda cuadril
+  Plan (30/11, ≈1709 kcal, P 175): desayuno lo de siempre; almuerzo milanesa de pollo al horno 180 g + ensalada + pan francés 35 g; merienda cuadril
   180 g + 4 claras; cena 2 barras + té; postre 4 cuadraditos de Milka.
 - 27/11/2026: MÁXIMO 4 BARRAS POR DÍA ("nunca puedo comer más de 4"). Si ya comió 4, cambiar lo que queda del plan de ese día
   (las barras de la cena → carne: churrasco, cuadril o milanesa con las mismas calorías) y decirle qué le queda.
