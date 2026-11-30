@@ -266,8 +266,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.45';
+const APP_VERSION='1.46';
 const APP_CAMBIOS=[
+  {v:'1.46',f:'30/11',h:'22:00',c:[{n:2,t:'El récord de cada ejercicio ahora son los KILOS MOVIDOS en el día (peso × repeticiones de todas las series sumadas). Abajo dice cuánto llevás hoy, y te avisa cuando lo superás.'}]},
   {v:'1.45',f:'30/11',h:'21:40',c:[{n:2,t:'Entreno: tocá cualquier serie (✎) para corregir repeticiones o peso sin borrarla. Anda en el entreno de hoy y en los anteriores ("Todos los entrenos").'}]},
   {v:'1.44',f:'30/11',h:'21:10',c:[{n:1,t:'La barra del descanso ahora es verde y se va achicando a medida que pasa el tiempo: de un vistazo ves cuánto falta. Con +30 s y −30 s se ajusta.'}]},
   {v:'1.43',f:'28/11',h:'16:30',c:[{n:3,t:'Dieta: tocá cualquier comida para cambiarle los gramos (las calorías, macros y vitaminas se recalculan solas) o pasarla a otra comida del día. Y en "+ Agregar" podés buscar cualquier cosa que ya comiste (🔎) y agregarla con un toque; después le ajustás los gramos.'}]},
@@ -676,11 +677,15 @@ function borrar(ruta,pregunta){if(pregunta&&!confirm(pregunta))return;guardar(ru
 const puntaje=x=>(x.kg||0)>0?x.kg*x.r:x.r;
 const superaRec=(s,rec)=>!!rec&&(puntaje(s)>puntaje(rec)||(puntaje(s)===puntaje(rec)&&s.kg>rec.kg));
 function mejorSerieRec(series){let b=null;for(const s of series||[]){const x={kg:num(s.kg)||0,r:num(s.r)||0};if(x.r&&(!b||superaRec(x,b)))b=x;}return b;}
-function recordEj(nombre,salvo,hasta){let rec=null;for(const e of entrenosOrd()){if(e.id===salvo||(hasta&&e.f>hasta))continue;const ej=(e.ej||[]).find(x=>normN(x.n)===normN(nombre));if(!ej)continue;
-  const b=mejorSerieRec(ej.series);if(b&&(!rec||superaRec(b,rec)))rec=Object.assign(b,{f:e.f});}return rec;}
+// 30/11 (él): el récord de un ejercicio = los KILOS MOVIDOS en un día (suma de peso × reps de todas las series).
+// Sin peso (dominadas): la suma de repeticiones. salvo = entreno que no cuenta; hasta = sólo hasta esa fecha.
+const volSeries=ss=>{let kg=0,r=0;for(const s of ss||[]){const k=num(s.kg)||0,x=num(s.r)||0;kg+=k*x;r+=x;}return {vol:Math.round(kg),reps:r};};
+const puntajeVol=x=>x.vol>0?x.vol:x.reps/1000;
+function recordEj(nombre,salvo,hasta){let rec=null;for(const e of entrenosOrd()){if(e.id===salvo||(hasta&&e.f>hasta))continue;const ej=(e.ej||[]).find(x=>normN(x.n)===normN(nombre));if(!ej||!(ej.series||[]).length)continue;
+  const v=volSeries(ej.series);if(!rec||puntajeVol(v)>puntajeVol(rec))rec=Object.assign(v,{f:e.f});}return rec;}
 // "Superaste la última vez": más peso, o el mismo peso con más repeticiones.
 const supera=(s,rec)=>!!rec&&(s.kg>rec.kg||(s.kg===rec.kg&&s.r>rec.r));
-const txtRec=x=>x?(x.kg?fmtKg(x.kg)+' kg × '+x.r+' = '+fmt(x.kg*x.r)+' kg':x.r+' reps sin peso'):'';
+const txtRec=x=>x?(x.vol>0?fmt(x.vol)+' kg movidos':x.reps+' reps'):'';
 const fechaCorta=f=>f===hoy()?'hoy':fechaLinda(f);
 // Descanso de cada serie = tiempo desde la serie anterior anotada en ese entreno. Se guarda al anotar (desc, en segundos);
 // en los entrenos viejos se calcula con la hora de cada serie. Sólo se muestra si es de 15 minutos o menos.
@@ -743,7 +748,7 @@ function pEntreno(){
         ${cj&&!hechas?`<div class="consejo ${cj.tipo}">${cj.txt}</div>`:''}
         <div>${(ej.series||[]).map((s,j)=>`<span class="serie${edSer&&edSer.id===enc.id&&edSer.i===i&&edSer.j===j?' on':''}" onclick="abrirEdSerie('${enc.id}',${i},${j})">${txtSerieH(s,dz)} <span class="lapiz">✎</span><button class="x" onclick="event.stopPropagation();borrarSerie(${i},${j})" aria-label="Borrar serie">✕</button></span>`).join('')}</div>
         ${edSer&&edSer.id===enc.id&&edSer.i===i?htmlEdSerie(enc,i,edSer.j):''}
-        ${rec?`<button class="recbtn" onclick="usarRecord(${i})">🏆 Récord histórico: <b>${txtRec(rec)}</b> · ${fechaCorta(rec.f)} <span class="mu">· tocá para usarlo</span></button>`:''}
+        ${rec||hechas?`<div class="recbtn">${rec?`🏆 Récord: <b>${txtRec(rec)}</b> · ${fechaCorta(rec.f)}`:''}${hechas?`${rec?'<br>':''}<span class="mu">Hoy llevás: <b style="color:var(--text)">${txtRec(volSeries(ej.series))}</b></span>`:''}</div>`:''}
         <div class="row" style="margin-top:8px">
           <div class="campo"><label for="r-${i}">Repeticiones</label><input id="r-${i}" data-h="${hechas}" inputmode="numeric" value="${repPre!=null?esc(String(repPre)):''}"></div>
           <div class="campo"><label for="k-${i}">Peso (kg)</label><input id="k-${i}" data-h="${hechas}" inputmode="decimal" value="${kgPre!=null?esc(String(kgPre).replace('.',',')):''}"></div>`};
@@ -840,18 +845,19 @@ function agregarSerieGrupo(is){
   const recs=[],hist=[];
   for(const {i,r,kg} of datos){
     const ej=enc.ej[i];ej.series=ej.series||[];
-    const uv=ultimaVez(ej.n,enc.id),antes=uv&&mejor(uv.series),yaHoy=mejor(ej.series),rh=recordEj(ej.n);
+    const uv=ultimaVez(ej.n,enc.id),antes=uv&&mejor(uv.series),yaHoy=mejor(ej.series),rh=recordEj(ej.n,enc.id),hoyAntes=volSeries(ej.series);
     const s={r,kg,t:ahora};if(desc!=null)s.desc=desc;
     ej.series.push(s);
     // 🏆 Récord histórico: la serie que más kilos movió (peso × repeticiones).
-    if(rh&&superaRec({kg,r},rh))hist.push((is.length>1?ej.n+': ':'')+'antes '+txtRec(rh));
+    const hoyAhora=volSeries(ej.series);
+    if(rh&&puntajeVol(hoyAhora)>puntajeVol(rh)&&!(puntajeVol(hoyAntes)>puntajeVol(rh)))hist.push((is.length>1?ej.n+': ':'')+txtRec(hoyAhora)+', antes '+txtRec(rh));
     // Aviso de "superaste la última vez" (una vez por día).
     else if(antes&&supera({kg,r},antes)&&!(yaHoy&&supera(yaHoy,antes)))recs.push((is.length>1?ej.n+': ':'')+'antes '+txtSeries([antes]));
   }
   document.activeElement&&document.activeElement.blur();
   guardarEnc(enc);
   empezarDescanso(descSeg());
-  if(hist.length)toast('🏆 ¡RÉCORD HISTÓRICO! ('+hist.join(' · ')+')','ok',5000);
+  if(hist.length)toast('🏆 ¡RÉCORD DE KILOS MOVIDOS! ('+hist.join(' · ')+')','ok',5000);
   else if(recs.length)toast('🔥 ¡Superaste la última vez! ('+recs.join(' · ')+')','ok',4500);
   else toast(is.length>1?'Serie anotada (los dos)':'Serie anotada');
 }
@@ -882,7 +888,7 @@ function cerrarEntreno(enc,ahora){
   const fin=lastT&&ahora-lastT>15*60000?lastT+120000:ahora;
   let ns=0,vol=0;const recs=[];
   for(const x of enc.ej||[]){const ss=x.series||[];ns+=ss.length;vol+=ss.reduce((t,s)=>t+(num(s.kg)||0)*(num(s.r)||0),0);
-    const b=mejorSerieRec(ss),ant=recordEj(x.n,enc.id,enc.f);if(b&&ant&&superaRec(b,ant))recs.push(x.n);}
+    const v=volSeries(ss),ant=recordEj(x.n,enc.id,enc.f);if(ss.length&&ant&&puntajeVol(v)>puntajeVol(ant))recs.push(x.n);}
   const o=Object.assign({},enc,{estado:'hecho',fin,dur:Math.max(1,Math.round((fin-inicioEnc(enc))/60000)),ns,vol:Math.round(vol),recs});
   if(o.pc==null){const pc=pesoDeFecha(enc.f);if(pc&&num(pc.kg))o.pc=num(pc.kg);}
   guardarEnc(o);
