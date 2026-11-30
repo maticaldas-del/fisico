@@ -266,8 +266,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.46';
+const APP_VERSION='1.47';
 const APP_CAMBIOS=[
+  {v:'1.47',f:'30/11',h:'22:20',c:[{n:2,t:'Entreno más simple: cada ejercicio muestra sólo lo importante: series de hoy (con el descanso ⏱), la última vez, si toca subir o bajar, tu récord de kilos y cuánto llevás hoy. El 📈 abre el historial como antes.'}]},
   {v:'1.46',f:'30/11',h:'22:00',c:[{n:2,t:'El récord de cada ejercicio ahora son los KILOS MOVIDOS en el día (peso × repeticiones de todas las series sumadas). Abajo dice cuánto llevás hoy, y te avisa cuando lo superás.'}]},
   {v:'1.45',f:'30/11',h:'21:40',c:[{n:2,t:'Entreno: tocá cualquier serie (✎) para corregir repeticiones o peso sin borrarla. Anda en el entreno de hoy y en los anteriores ("Todos los entrenos").'}]},
   {v:'1.44',f:'30/11',h:'21:10',c:[{n:1,t:'La barra del descanso ahora es verde y se va achicando a medida que pasa el tiempo: de un vistazo ves cuánto falta. Con +30 s y −30 s se ajusta.'}]},
@@ -709,7 +710,7 @@ function htmlHistEj(nombre){const ses=sesionesEj(nombre);if(!ses.length)return '
 const histAb=new Set();
 function toggleHistEj(i){const enc=entrenoEnCurso();if(!enc||!enc.ej[i])return;const n=enc.ej[i].n,k=normN(n),el=$('hej-'+i),bt=$('hbt-'+i);
   if(histAb.has(k)){histAb.delete(k);if(el){el.hidden=true;el.innerHTML='';}}else{histAb.add(k);if(el){el.innerHTML=htmlHistEj(n);el.hidden=false;}}
-  if(bt)bt.textContent=histAb.has(k)?'📈 Ocultar ▲':'📈 Historial ▼';}
+  if(bt)bt.textContent=histAb.has(k)?'📈 ▲':'📈';}
 function usarRecord(i){const enc=entrenoEnCurso();if(!enc||!enc.ej[i])return;const rec=recordEj(enc.ej[i].n);if(!rec)return;
   const r=$('r-'+i),k=$('k-'+i);if(r)r.value=rec.r;if(k)k.value=rec.kg?String(rec.kg).replace('.',','):'';toast('Puse tu récord: '+txtRec(rec));}
 function verHistEj(n){if(!sesionesEj(n).length){toast('Todavía no hay historial de '+n);return;}ejGraf=n;histVer='kg';pintar();setTimeout(()=>{const c=$('histcard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});},60);}
@@ -725,7 +726,7 @@ function pEntreno(){
   let h='<h1>Entreno</h1>';
   if(enc){
     h+=`<div class="card"><div class="row sp" style="flex-wrap:nowrap"><h2 style="margin:0">${esc(enc.rutinaN||'Entreno')} · ${fechaLinda(enc.f)}</h2><b id="ent-reloj" class="entreloj">⏱️ ${durTxt(Date.now()-inicioEnc(enc))}</b></div>
-      <div class="mu" style="font-size:.8rem;margin-top:4px">Tocá el nombre de un ejercicio para ver su historial. Se guarda todo: repeticiones, peso y el descanso entre series.</div></div>`;
+</div>`;
     const dz=descansos(enc);
     // Cada ejercicio es una tarjeta. Si dos seguidos tienen el mismo "grupo" (biserie), van en UNA tarjeta y un solo
     // botón anota la serie de los dos (cada uno con sus repeticiones y su peso) y arranca un solo descanso.
@@ -741,14 +742,13 @@ function pEntreno(){
       // Repeticiones: las de esa serie la vez anterior si es el mismo peso; si hoy cambió el peso, las de la serie anterior de hoy.
       const repPre=ref?num(ref.r):ultimaHoy?num(ultimaHoy.r):null;
       const rg=rangoDe(ej.plan),completo=rg&&hechas>=rg.series;
-      const plan=ej.plan?`<span class="mu" style="font-weight:400"> · plan ${esc(ej.plan)}</span>`:'';
-      return {completo,html:`<div class="row sp" style="flex-wrap:nowrap;align-items:center;gap:6px"><b class="ejnom" onclick="toggleHistEj(${i})">${completo?'✓ ':''}${esc(ej.n)}${plan}</b><button class="chico hbtn" id="hbt-${i}" onclick="toggleHistEj(${i})">${ab?'📈 Ocultar ▲':'📈 Historial ▼'}</button></div>
+      const plan=ej.plan?`<span class="mu" style="font-weight:400;font-size:.85rem"> ${esc(ej.plan)}</span>`:'';
+      return {completo,html:`<div class="row sp" style="flex-wrap:nowrap;align-items:center;gap:6px"><b class="ejnom" onclick="toggleHistEj(${i})">${completo?'✓ ':''}${esc(ej.n)}${plan}</b><button class="chico hbtn" id="hbt-${i}" onclick="toggleHistEj(${i})">${ab?'📈 ▲':'📈'}</button></div>
         <div id="hej-${i}" class="histej"${ab?'':' hidden'}>${ab?htmlHistEj(ej.n):''}</div>
-        <div class="mu">${uv?'La última vez ('+fechaLinda(uv.f)+'): '+txtSeries(uv.series):'Primera vez que lo hacés'}</div>
-        ${cj&&!hechas?`<div class="consejo ${cj.tipo}">${cj.txt}</div>`:''}
+        <div class="mu" style="font-size:.85rem">${uv?'Última ('+fechaCorta(uv.f)+'): '+uv.series.map(s=>num(s.kg)?s.r+'×'+fmtKg(num(s.kg)):String(s.r)).join(' · '):'Primera vez'}${cj&&!hechas&&cj.tipo!=='igual'?` · <b style="color:${cj.tipo==='sube'?'var(--accent)':'var(--amber)'}">${cj.tipo==='sube'?'⬆️ subí a ':'⬇️ bajá a '}${fmtKg(cj.kg)} kg</b>`:''}</div>
         <div>${(ej.series||[]).map((s,j)=>`<span class="serie${edSer&&edSer.id===enc.id&&edSer.i===i&&edSer.j===j?' on':''}" onclick="abrirEdSerie('${enc.id}',${i},${j})">${txtSerieH(s,dz)} <span class="lapiz">✎</span><button class="x" onclick="event.stopPropagation();borrarSerie(${i},${j})" aria-label="Borrar serie">✕</button></span>`).join('')}</div>
         ${edSer&&edSer.id===enc.id&&edSer.i===i?htmlEdSerie(enc,i,edSer.j):''}
-        ${rec||hechas?`<div class="recbtn">${rec?`🏆 Récord: <b>${txtRec(rec)}</b> · ${fechaCorta(rec.f)}`:''}${hechas?`${rec?'<br>':''}<span class="mu">Hoy llevás: <b style="color:var(--text)">${txtRec(volSeries(ej.series))}</b></span>`:''}</div>`:''}
+        ${rec||hechas?`<div class="mu" style="font-size:.85rem;margin-top:6px">${rec&&rec.f===hoy()&&hechas?`🏆 <b class="oro">¡Récord hoy: ${txtRec(rec).replace(' movidos','')}!</b>`:`${rec?`🏆 <b class="oro">${txtRec(rec).replace(' movidos','')}</b> (${fechaCorta(rec.f)})`:''}${hechas?`${rec?' · ':''}hoy <b style="color:var(--text)">${txtRec(volSeries(ej.series)).replace(' movidos','')}</b>`:''}`}</div>`:''}
         <div class="row" style="margin-top:8px">
           <div class="campo"><label for="r-${i}">Repeticiones</label><input id="r-${i}" data-h="${hechas}" inputmode="numeric" value="${repPre!=null?esc(String(repPre)):''}"></div>
           <div class="campo"><label for="k-${i}">Peso (kg)</label><input id="k-${i}" data-h="${hechas}" inputmode="decimal" value="${kgPre!=null?esc(String(kgPre).replace('.',',')):''}"></div>`};
@@ -758,7 +758,7 @@ function pEntreno(){
       const ej=ejs[i],otro=ejs[i+1];
       if(ej.grupo&&otro&&otro.grupo===ej.grupo){
         const A=bloque(ej,i),B=bloque(otro,i+1);
-        h+=`<div class="card biserie${A.completo&&B.completo?' ejok':''}"><div class="mu" style="margin-bottom:6px">🔗 <b>Juntos:</b> una serie = hacés los dos, uno atrás del otro, y después descansás</div>
+        h+=`<div class="card biserie${A.completo&&B.completo?' ejok':''}"><div class="mu" style="margin-bottom:6px;font-size:.85rem">🔗 Juntos: los dos y después descansás</div>
           ${A.html}</div><div class="bisep"></div>${B.html}</div>
           <button class="pri" style="width:100%;margin-top:10px" onclick="agregarSerieGrupo([${i},${i+1}])">+ Serie (los dos)</button></div>`;
         i++;continue;
@@ -768,10 +768,9 @@ function pEntreno(){
           <button class="pri" style="align-self:flex-end" onclick="agregarSerie(${i})">+ Serie</button>
         </div></div>`;
     }
-    h+=`<div class="card"><label for="e-nuevo">Agregar otro ejercicio</label><div class="row"><input id="e-nuevo" class="campo" placeholder="Ej: Curl de bíceps"><button onclick="agregarEjercicio()">Agregar</button></div></div>
+    h+=`<details class="card"><summary>＋ Otro ejercicio</summary><div class="row" style="margin-top:8px"><input id="e-nuevo" class="campo" placeholder="Ej: Curl de bíceps"><button onclick="agregarEjercicio()">Agregar</button></div></details>
       <button class="pri" style="width:100%" onclick="terminarEntreno()">Terminar entreno</button>
       <button class="peligro chico" style="width:100%;margin-top:10px" onclick="borrar('entrenos/${enc.id}','¿Descartar el entreno de hoy?')">Descartar</button>`;
-    h+=GUIA_PROGRESO;
   } else {
     // El entreno de hoy ya terminado: resumen, cómo se sintió (energía) y una nota.
     const he=entrenosOrd().find(e=>e.estado==='hecho'&&e.f===hoy());
