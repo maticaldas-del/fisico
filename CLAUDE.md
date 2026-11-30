@@ -69,6 +69,8 @@ Subir cada cambio a `main` con un mensaje claro.
 - 22/11: la app NO hace ningún sonido ("no quiero que se salga por nada la música": cualquier audio de la página le corta
   la música en el iPhone). `SIN_SONIDO=true` en index.html. El aviso es sólo la notificación + la pantalla que parpadea.
 - SIN claves en el repositorio: las llaves VAPID se crean solas la primera vez adentro del servicio (Durable Object "llaves").
+- 30/11: el servicio que ANDA es el del servidor de CYC (lo armó el chat de CYC con la misma API): `config.avisosUrl` =
+  https://174-138-92-54.sslip.io/fisico-avisos (llaves VAPID propias de Físico, sólo en ese servidor). `worker/` queda como referencia.
 - La dirección del servicio va en `config.avisosUrl` (no es secreta). En el teléfono: Ajustes → 🔔 Aviso del descanso →
   Activar notificaciones (en iPhone, sólo con la app agregada a la pantalla de inicio y abierta desde ahí).
 - Probar el servicio en la nube: `cd worker && npx wrangler dev --var PERMITIR_LOCAL:1` (deja mandar a un servicio falso en localhost).
