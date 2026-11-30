@@ -120,6 +120,7 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem;min-height:36p
 .oro,.card .recbtn b,.card.ejok .recbtn b,.card.ejok .oro{color:var(--amber)}
 .lnk{background:none;border:none;padding:0;min-height:34px;color:var(--blue);font:inherit;text-decoration:underline;text-underline-offset:3px;text-align:left}
 .card.hecho{border-color:var(--accent)}
+.proy{flex-basis:100%;font-size:.85rem;margin-top:2px;order:3}.proy:empty{display:none}
 .serie{cursor:pointer}.serie.on{outline:2px solid var(--blue)}.lapiz{color:var(--blue);font-size:.8em}.hsed{cursor:pointer}
 .edrow{display:block;padding:10px;background:var(--surface2);border-radius:10px}
 .lista>div.edrow{display:block;padding:10px;margin:4px 0 8px;background:var(--surface2);border-radius:10px;border-bottom:none}
@@ -266,8 +267,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.47';
+const APP_VERSION='1.48';
 const APP_CAMBIOS=[
+  {v:'1.48',f:'30/11',h:'22:45',c:[{n:2,t:'Entreno: mientras ponés repeticiones y peso, abajo te dice al toque si con esa serie llegás a tu récord de kilos movidos, lo pasás o cuánto te falta, y qué tendrías que hacer en la(s) serie(s) que quedan (por ejemplo "después: 9×60").'}]},
   {v:'1.47',f:'30/11',h:'22:20',c:[{n:2,t:'Entreno más simple: cada ejercicio muestra sólo lo importante: series de hoy (con el descanso ⏱), la última vez, si toca subir o bajar, tu récord de kilos y cuánto llevás hoy. El 📈 abre el historial como antes.'}]},
   {v:'1.46',f:'30/11',h:'22:00',c:[{n:2,t:'El récord de cada ejercicio ahora son los KILOS MOVIDOS en el día (peso × repeticiones de todas las series sumadas). Abajo dice cuánto llevás hoy, y te avisa cuando lo superás.'}]},
   {v:'1.45',f:'30/11',h:'21:40',c:[{n:2,t:'Entreno: tocá cualquier serie (✎) para corregir repeticiones o peso sin borrarla. Anda en el entreno de hoy y en los anteriores ("Todos los entrenos").'}]},
@@ -711,6 +713,19 @@ const histAb=new Set();
 function toggleHistEj(i){const enc=entrenoEnCurso();if(!enc||!enc.ej[i])return;const n=enc.ej[i].n,k=normN(n),el=$('hej-'+i),bt=$('hbt-'+i);
   if(histAb.has(k)){histAb.delete(k);if(el){el.hidden=true;el.innerHTML='';}}else{histAb.add(k);if(el){el.innerHTML=htmlHistEj(n);el.hidden=false;}}
   if(bt)bt.textContent=histAb.has(k)?'📈 ▲':'📈';}
+// 30/11 (él): mientras escribe repeticiones y peso, dice al toque si con ESA serie llega al récord de kilos movidos,
+// lo pasa o queda abajo, y cuánto tendría que hacer (reps con ese peso) en lo que le queda para alcanzarlo.
+function textoProy(ej,encId,r,kg){r=num(r)||0;kg=num(kg)||0;const rec=recordEj(ej.n,encId);if(!rec||!r)return '';
+  const hoyV=volSeries(ej.series),conPeso=rec.vol>0;
+  const meta=conPeso?rec.vol:rec.reps,ya=conPeso?hoyV.vol:hoyV.reps,esta=conPeso?r*kg:r,total=ya+esta,u=conPeso?' kg':' reps';
+  if(total>meta)return `<b style="color:var(--accent)">🏆 Con esta serie: ${fmt(total)}${u} · superás el récord por ${fmt(total-meta)}</b>`;
+  if(total===meta)return `<b style="color:var(--accent)">Con esta igualás el récord (${fmt(meta)}${u}) · 1 rep más y lo superás</b>`;
+  const falta=meta-total,rg=rangoDe(ej.plan),quedan=rg?Math.max(0,rg.series-(ej.series||[]).length-1):0,uni=conPeso?kg:1;
+  let como='';
+  if(quedan>0&&uni)como=` → para superarlo, después ${quedan===1?'':'en cada una '}<b>${Math.ceil((falta+1)/quedan/uni)}${conPeso?'×'+fmtKg(kg):' reps'}</b>`;
+  else if(uni)como=` → para superarlo con esta: <b>${conPeso?Math.ceil((meta-ya+1)/kg)+'×'+fmtKg(kg):(meta-ya+1)+' reps'}</b>`;
+  return `<span style="color:var(--amber)">Con esta: ${fmt(total)} de ${fmt(meta)}${u} · faltan ${fmt(falta)}</span>${como}`;}
+function proyEj(i){const enc=entrenoEnCurso(),el=$('proy-'+i);if(!enc||!el||!enc.ej[i])return;el.innerHTML=textoProy(enc.ej[i],enc.id,$('r-'+i)&&$('r-'+i).value,$('k-'+i)&&$('k-'+i).value);}
 function usarRecord(i){const enc=entrenoEnCurso();if(!enc||!enc.ej[i])return;const rec=recordEj(enc.ej[i].n);if(!rec)return;
   const r=$('r-'+i),k=$('k-'+i);if(r)r.value=rec.r;if(k)k.value=rec.kg?String(rec.kg).replace('.',','):'';toast('Puse tu récord: '+txtRec(rec));}
 function verHistEj(n){if(!sesionesEj(n).length){toast('Todavía no hay historial de '+n);return;}ejGraf=n;histVer='kg';pintar();setTimeout(()=>{const c=$('histcard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});},60);}
@@ -750,8 +765,9 @@ function pEntreno(){
         ${edSer&&edSer.id===enc.id&&edSer.i===i?htmlEdSerie(enc,i,edSer.j):''}
         ${rec||hechas?`<div class="mu" style="font-size:.85rem;margin-top:6px">${rec&&rec.f===hoy()&&hechas?`🏆 <b class="oro">¡Récord hoy: ${txtRec(rec).replace(' movidos','')}!</b>`:`${rec?`🏆 <b class="oro">${txtRec(rec).replace(' movidos','')}</b> (${fechaCorta(rec.f)})`:''}${hechas?`${rec?' · ':''}hoy <b style="color:var(--text)">${txtRec(volSeries(ej.series)).replace(' movidos','')}</b>`:''}`}</div>`:''}
         <div class="row" style="margin-top:8px">
-          <div class="campo"><label for="r-${i}">Repeticiones</label><input id="r-${i}" data-h="${hechas}" inputmode="numeric" value="${repPre!=null?esc(String(repPre)):''}"></div>
-          <div class="campo"><label for="k-${i}">Peso (kg)</label><input id="k-${i}" data-h="${hechas}" inputmode="decimal" value="${kgPre!=null?esc(String(kgPre).replace('.',',')):''}"></div>`};
+          <div class="campo"><label for="r-${i}">Repeticiones</label><input id="r-${i}" data-h="${hechas}" inputmode="numeric" value="${repPre!=null?esc(String(repPre)):''}" oninput="proyEj(${i})"></div>
+          <div class="campo"><label for="k-${i}">Peso (kg)</label><input id="k-${i}" data-h="${hechas}" inputmode="decimal" value="${kgPre!=null?esc(String(kgPre).replace('.',',')):''}" oninput="proyEj(${i})"></div>
+          <div class="proy" id="proy-${i}">${textoProy(ej,enc.id,repPre,kgPre)}</div>`};
     };
     const ejs=enc.ej||[];
     for(let i=0;i<ejs.length;i++){
