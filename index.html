@@ -120,6 +120,8 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem;min-height:36p
 .oro,.card .recbtn b,.card.ejok .recbtn b,.card.ejok .oro{color:var(--amber)}
 .lnk{background:none;border:none;padding:0;min-height:34px;color:var(--blue);font:inherit;text-decoration:underline;text-underline-offset:3px;text-align:left}
 .card.hecho{border-color:var(--accent)}
+.serie{cursor:pointer}.serie.on{outline:2px solid var(--blue)}.lapiz{color:var(--blue);font-size:.8em}.hsed{cursor:pointer}
+.edrow{display:block;padding:10px;background:var(--surface2);border-radius:10px}
 .lista>div.edrow{display:block;padding:10px;margin:4px 0 8px;background:var(--surface2);border-radius:10px;border-bottom:none}
 .busres{display:flex;flex-direction:column;gap:4px;margin:6px 0 4px;max-height:320px;overflow-y:auto}
 .busit{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;width:100%;min-height:44px;padding:8px 12px}
@@ -264,8 +266,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.44';
+const APP_VERSION='1.45';
 const APP_CAMBIOS=[
+  {v:'1.45',f:'30/11',h:'21:40',c:[{n:2,t:'Entreno: tocá cualquier serie (✎) para corregir repeticiones o peso sin borrarla. Anda en el entreno de hoy y en los anteriores ("Todos los entrenos").'}]},
   {v:'1.44',f:'30/11',h:'21:10',c:[{n:1,t:'La barra del descanso ahora es verde y se va achicando a medida que pasa el tiempo: de un vistazo ves cuánto falta. Con +30 s y −30 s se ajusta.'}]},
   {v:'1.43',f:'28/11',h:'16:30',c:[{n:3,t:'Dieta: tocá cualquier comida para cambiarle los gramos (las calorías, macros y vitaminas se recalculan solas) o pasarla a otra comida del día. Y en "+ Agregar" podés buscar cualquier cosa que ya comiste (🔎) y agregarla con un toque; después le ajustás los gramos.'}]},
   {v:'1.42',f:'27/11',h:'19:35',c:[{n:2,t:'Entreno: el peso y las repeticiones que aparecen puestos son los de esa misma serie la vez anterior (serie 1 con la serie 1, serie 2 con la 2…). Y ya no te dice que bajes de peso cuando la vez anterior habías subido.'}]},
@@ -738,7 +741,8 @@ function pEntreno(){
         <div id="hej-${i}" class="histej"${ab?'':' hidden'}>${ab?htmlHistEj(ej.n):''}</div>
         <div class="mu">${uv?'La última vez ('+fechaLinda(uv.f)+'): '+txtSeries(uv.series):'Primera vez que lo hacés'}</div>
         ${cj&&!hechas?`<div class="consejo ${cj.tipo}">${cj.txt}</div>`:''}
-        <div>${(ej.series||[]).map((s,j)=>`<span class="serie">${txtSerieH(s,dz)}<button class="x" onclick="borrarSerie(${i},${j})" aria-label="Borrar serie">✕</button></span>`).join('')}</div>
+        <div>${(ej.series||[]).map((s,j)=>`<span class="serie${edSer&&edSer.id===enc.id&&edSer.i===i&&edSer.j===j?' on':''}" onclick="abrirEdSerie('${enc.id}',${i},${j})">${txtSerieH(s,dz)} <span class="lapiz">✎</span><button class="x" onclick="event.stopPropagation();borrarSerie(${i},${j})" aria-label="Borrar serie">✕</button></span>`).join('')}</div>
+        ${edSer&&edSer.id===enc.id&&edSer.i===i?htmlEdSerie(enc,i,edSer.j):''}
         ${rec?`<button class="recbtn" onclick="usarRecord(${i})">🏆 Récord histórico: <b>${txtRec(rec)}</b> · ${fechaCorta(rec.f)} <span class="mu">· tocá para usarlo</span></button>`:''}
         <div class="row" style="margin-top:8px">
           <div class="campo"><label for="r-${i}">Repeticiones</label><input id="r-${i}" data-h="${hechas}" inputmode="numeric" value="${repPre!=null?esc(String(repPre)):''}"></div>
@@ -801,10 +805,10 @@ function pEntreno(){
   const porMes={};for(const e of hist){const k=e.f.slice(0,7);(porMes[k]=porMes[k]||[]).push(e);}
   h+=`<div class="card"><h2>🗓️ Todos los entrenos (${hist.length})</h2>${Object.keys(porMes).map(k=>{const [y,m]=k.split('-');return `<div class="mu" style="margin:12px 0 4px;font-weight:700;text-transform:uppercase;font-size:.75rem">${MESES[+m-1]} ${y} · ${porMes[k].length}</div>
     ${porMes[k].map(e=>{const ejs=(e.ej||[]).filter(x=>(x.series||[]).length),r=resumenEnt(e),dz=descansos(e),en=ENERGIA.find(x=>x[0]===e.energia);
-      return `<details class="entd"><summary><span style="flex:1"><b>${fechaLinda(e.f)}</b> · ${esc(e.rutinaN||'Libre')}${r.recs.length?' 🏆':''}${en?' '+en[1].split(' ')[0]:''}</span><span class="mu">${ejs.length} ej. · ${r.ns} series${e.dur?' · '+durTxt(e.dur*60000):''}</span></summary>
+      return `<details class="entd"${entAbierto===e.id?' open':''} ontoggle="if(this.open)entAbierto='${e.id}';else if(entAbierto==='${e.id}')entAbierto=''"><summary><span style="flex:1"><b>${fechaLinda(e.f)}</b> · ${esc(e.rutinaN||'Libre')}${r.recs.length?' 🏆':''}${en?' '+en[1].split(' ')[0]:''}</span><span class="mu">${ejs.length} ej. · ${r.ns} series${e.dur?' · '+durTxt(e.dur*60000):''}</span></summary>
         <div class="mu" style="font-size:.82rem;margin:4px 0">${[fmt(r.vol)+' kg levantados en total',e.pc?'pesabas '+fmtKg(e.pc)+' kg':'',en?'energía: '+en[1]:'',r.recs.length?'🏆 récord en '+r.recs.map(esc).join(', '):''].filter(Boolean).join(' · ')}</div>
         ${e.nota?`<div style="font-size:.88rem;margin:4px 0">📝 ${esc(e.nota)}</div>`:''}
-        ${ejs.map(x=>`<div style="padding:6px 0 2px"><button class="lnk" data-n="${esc(x.n)}" onclick="verHistEj(this.dataset.n)"><b style="font-size:.92rem">${esc(x.n)}</b></button><div class="mu">${x.series.map((s,j)=>`<span class="hs">S${j+1}: ${txtSerieH(s,dz)}</span>`).join('')}</div></div>`).join('')||'<div class="mu">Sin series anotadas.</div>'}
+        ${ejs.map(x=>{const i=(e.ej||[]).indexOf(x);return `<div style="padding:6px 0 2px"><button class="lnk" data-n="${esc(x.n)}" onclick="verHistEj(this.dataset.n)"><b style="font-size:.92rem">${esc(x.n)}</b></button><div class="mu">${x.series.map((s,j)=>`<span class="hs hsed" onclick="abrirEdSerie('${e.id}',${i},${j})">S${j+1}: ${txtSerieH(s,dz)} <span class="lapiz">✎</span></span>`).join('')}</div>${edSer&&edSer.id===e.id&&edSer.i===i?htmlEdSerie(e,i,edSer.j):''}</div>`;}).join('')||'<div class="mu">Sin series anotadas.</div>'}
         <button class="peligro chico" style="margin-top:8px;min-height:44px" onclick="borrar('entrenos/${e.id}','¿Borrar el entreno del ${fechaLinda(e.f)}?')">Borrar este entreno</button></details>`;}).join('')}`;}).join('')||'<div class="mu">Todavía no hay entrenos.</div>'}</div>`;
   return h;
 }
@@ -851,6 +855,20 @@ function agregarSerieGrupo(is){
   else if(recs.length)toast('🔥 ¡Superaste la última vez! ('+recs.join(' · ')+')','ok',4500);
   else toast(is.length>1?'Serie anotada (los dos)':'Serie anotada');
 }
+// ── EDITAR UNA SERIE (30/11, él: "quiero poder editar series sin tener que borrar"): tocando la serie (en el entreno de hoy
+// o en cualquiera de "Todos los entrenos") se abre para cambiar repeticiones y peso. ──
+let edSer=null,entAbierto='';
+function abrirEdSerie(id,i,j){edSer=edSer&&edSer.id===id&&edSer.i===i&&edSer.j===j?null:{id,i,j};if(edSer)entAbierto=id;pintar();setTimeout(()=>{const el=$('es-r');if(el){el.focus();el.select();}},60);}
+function htmlEdSerie(e,i,j){const s=((e.ej||[])[i]||{}).series&&e.ej[i].series[j];if(!s)return '';
+  return `<div class="edrow" style="margin-top:8px"><div class="mu" style="margin-bottom:6px">Editar serie ${j+1}</div><div class="row" style="flex-wrap:nowrap;gap:8px">
+    <div class="campo"><label for="es-r">Repeticiones</label><input id="es-r" inputmode="numeric" value="${esc(String(s.r||''))}"></div>
+    <div class="campo"><label for="es-k">Peso (kg)</label><input id="es-k" inputmode="decimal" value="${num(s.kg)?esc(String(s.kg).replace('.',',')):''}"></div></div>
+    <div class="row" style="gap:8px;margin-top:8px"><button class="pri" style="flex:1" onclick="guardarEdSerie()">Guardar</button><button style="flex:1" onclick="edSer=null;pintar()">Cancelar</button></div></div>`;}
+function guardarEdSerie(){if(!edSer)return;const {id,i,j}=edSer,e0=S.entrenos&&S.entrenos[id];if(!e0)return;
+  const r=num($('es-r').value),kg=num($('es-k').value)||0;if(!r||r<1){toast('Poné las repeticiones','err');return;}
+  const e=JSON.parse(JSON.stringify(e0));e.id=id;const s=e.ej[i].series[j];s.r=r;s.kg=kg;
+  if(e.estado==='hecho'){let ns=0,vol=0;for(const x of e.ej||[]){const ss=x.series||[];ns+=ss.length;vol+=ss.reduce((t,q)=>t+(num(q.kg)||0)*(num(q.r)||0),0);}e.ns=ns;e.vol=Math.round(vol);}
+  document.activeElement&&document.activeElement.blur();edSer=null;guardarEnc(e);toast('Serie corregida: '+r+'×'+(kg?fmtKg(kg)+' kg':'sin peso'));}
 function borrarSerie(i,j){const enc=entrenoEnCurso();if(!enc)return;enc.ej[i].series.splice(j,1);guardarEnc(enc);}
 function agregarEjercicio(){const enc=entrenoEnCurso();const n=$('e-nuevo').value.trim();if(!enc||!n)return;enc.ej=enc.ej||[];enc.ej.push({n,series:[]});document.activeElement&&document.activeElement.blur();guardarEnc(enc);}
 function terminarEntreno(){const enc=entrenoEnCurso();if(!enc)return;
