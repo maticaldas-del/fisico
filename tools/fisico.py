@@ -93,12 +93,12 @@ def cargar(d):
 
 def foto(ruta, fecha, nota):
     try:
-        from PIL import Image
+        from PIL import Image, ImageOps
     except ImportError:
         sys.exit("❌ Falta Pillow (pip install pillow).")
 
     def achicar(lado, calidad):
-        im = Image.open(ruta).convert("RGB")
+        im = ImageOps.exif_transpose(Image.open(ruta)).convert("RGB")  # 05/12: respetar cómo se sacó (si no, quedan acostadas)
         im.thumbnail((lado, lado))
         b = io.BytesIO(); im.save(b, "JPEG", quality=calidad)
         return "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()
