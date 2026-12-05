@@ -121,15 +121,15 @@ En la nube no hay Chrome: se usa `tools/fisico.py`, que habla directo con la bas
 - 15/11/2026: EL DÍA SE CARGA ENTERO CON EL PLAN, como si lo hubiera comido (pidió: "pone el día siempre anotado como si hubiera
   comido eso; si como otra cosa te aviso"). En el primer mensaje del día, cargar todas las comidas del plan que falten como reales.
   Cuando avisa otra cosa, REEMPLAZAR lo de esa comida (borrar lo del plan de esa comida y cargar lo real) y decirle cuánto le queda.
-  Plan (30/11, ≈1709 kcal, P 175): desayuno lo de siempre; almuerzo milanesa de pollo al horno 180 g + ensalada + pan francés 35 g; merienda cuadril
-  180 g + 4 claras; cena 2 barras + té; postre 4 cuadraditos de Milka.
+  Plan (05/12, ≈1693 kcal, P 162): desayuno lo de siempre (con yogur); almuerzo milanesa de pollo al horno 180 g + ensalada; merienda cuadril
+  180 g; cena 2 barras + té; postre 4 cuadraditos de Milka. (Al pasar el desayuno a yogur se sacaron el pan del almuerzo y las 4 claras para seguir en 1700.)
 - 27/11/2026: MÁXIMO 4 BARRAS POR DÍA ("nunca puedo comer más de 4"). Si ya comió 4, cambiar lo que queda del plan de ese día
   (las barras de la cena → carne: churrasco, cuadril o milanesa con las mismas calorías) y decirle qué le queda.
   El té va SOLO con las barras de la cena: si no hay barras, no hay té (sacarlo también del agua del día).
 - 02/12/2026: creatina y multivitamínico SE CARGAN TODOS LOS DÍAS en el desayuno aunque no los nombre ("los voy a tomar siempre"),
   salvo que diga lo contrario.
-- 15/11/2026: "LO DE SIEMPRE" (desayuno) = café instantáneo intenso 6 g (350 ml, sin leche) + 2 barras Integra + creatina + multivitamínico. El té es a la noche, con la cena.
-- 01/11/2026: no le gustan: banana con el café (con el café quiere algo para masticar: barra o galletitas), aceite de oliva, atún al natural, yogur.
+- 05/12/2026: "LO DE SIEMPRE" (desayuno) = yogur bebible de vainilla Danone 300 g + 2 barras Integra + creatina + multivitamínico (sin café; "los desayunos a partir de hoy son con yogurt"). El yogur no suma al agua. El té es a la noche, con la cena.
+- 01/11/2026: no le gustan: banana con el café (con el café quiere algo para masticar: barra o galletitas), aceite de oliva, atún al natural (05/12: el yogur bebible sí lo toma, en el desayuno).
 - 01/11/2026: café, té, mate y demás bebidas sin alcohol cuentan como agua: al cargarlos, Claude suma su volumen al agua del día. Medidas de Matías: un café = 350 ml, un té = 350 ml, un vaso de agua = 250 ml (02/11).
 - 01/11/2026: lo que come seguido (datos de etiqueta): barra Integra Proteica = 150 kcal, P 15, C 13, G 4,5, fibra 8 g, sodio 110 mg
   (la de maní y chocolate 45 g: 154 kcal, P 15, C 12, G 5,1, fibra 8, sodio 121, sat 1,7). Leche La Serenísima entera 3 %.
