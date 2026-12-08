@@ -267,8 +267,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.49';
+const APP_VERSION='1.50';
 const APP_CAMBIOS=[
+  {v:'1.50',f:'08/12',h:'15:10',c:[{n:2,t:'Historial por ejercicio: de entrada muestra los kilos movidos de cada día. En dominadas (sin peso) cuenta repeticiones × tu peso del cuerpo ese día; con un botón ves las repeticiones.'}]},
   {v:'1.49',f:'05/12',h:'13:50',c:[{n:3,t:'Entreno: 🎯 plan serie por serie para pasar tu récord por poco (contando que cada serie rendís ~20 % menos, pesos de a 10 kg). Los casilleros ya traen la serie que toca y se recalcula con lo que vas haciendo.'}]},
   {v:'1.48',f:'30/11',h:'22:45',c:[{n:2,t:'Entreno: mientras ponés repeticiones y peso, abajo te dice al toque si con esa serie llegás a tu récord de kilos movidos, lo pasás o cuánto te falta, y qué tendrías que hacer en la(s) serie(s) que quedan (por ejemplo "después: 9×60").'}]},
   {v:'1.47',f:'30/11',h:'22:20',c:[{n:2,t:'Entreno más simple: cada ejercicio muestra sólo lo importante: series de hoy (con el descanso ⏱), la última vez, si toca subir o bajar, tu récord de kilos y cuánto llevás hoy. El 📈 abre el historial como antes.'}]},
@@ -347,7 +348,7 @@ document.addEventListener('visibilitychange',()=>{
   if(diaDieta&&_ocultaDesde&&Date.now()-_ocultaDesde>5*60e3){diaDieta=null;agregarEn='';pintarPronto();}
 });
 setInterval(()=>{const h=hoy();if(_hoyVisto&&h!==_hoyVisto){diaDieta=null;pintarPronto();}_hoyVisto=h;},60e3);
-let diaDieta=null,rangoPeso=30,ejGraf='',histVer='kg';
+let diaDieta=null,rangoPeso=30,ejGraf='',histVer='vol';
 
 // ── AYUDAS ──
 const $=id=>document.getElementById(id);
@@ -631,7 +632,7 @@ function pesoObjetivo(f){const ps=pesosOrd(),m=meta('pesoMeta');if(!ps.length||!
   const sem=(new Date(f+'T12:00:00')-new Date(p0.f+'T12:00:00'))/(7*864e5);if(sem<0)return null;return Math.max(m,num(p0.kg)-ritmoSemanal()*sem);}
 function graficoGrande(pts,unidad,desde,hasta,objFn){
   if(!pts.length)return '<div class="mu" style="padding:30px 0;text-align:center">No hay datos en este período.</div>';
-  const W=340,H=200,L=30,R=10,T=10,B=26,DIA=864e5;
+  const W=340,H=200,L=Math.max(...pts.map(p=>p.y))>=1000?42:30,R=10,T=10,B=26,DIA=864e5;
   const dt=f=>new Date(f+'T12:00:00').getTime();
   let x0=dt(desde||pts[0].f),x1=dt(hasta||pts[pts.length-1].f);if(x1<=x0)x1=x0+DIA;
   const dias=Math.round((x1-x0)/DIA);
@@ -639,7 +640,8 @@ function graficoGrande(pts,unidad,desde,hasta,objFn){
   // Línea dorada punteada del objetivo, un punto por día del período.
   const obj=[];if(objFn){for(let t=x0;t<=x1+1;t+=DIA){const d=new Date(t),f=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),v=objFn(f);if(v!=null)obj.push([t,v]);}}
   let y0=Math.min(...ys,...obj.map(o=>o[1])),y1=Math.max(...ys,...obj.map(o=>o[1]));
-  const paso=(y1-y0)<=4?1:(y1-y0)<=10?2:(y1-y0)<=25?5:10;
+  // 08/12: paso "redondo" para cualquier escala (kilos movidos van de a cientos), unas 5 rayas.
+  const paso=(y1-y0)<=4?1:(()=>{const c=(y1-y0)/5,e=10**Math.floor(Math.log10(c)),m=c/e;return (m<=1?1:m<=2?2:m<=5?5:10)*e;})();
   y0=Math.floor(y0/paso)*paso-paso;y1=Math.ceil(y1/paso)*paso+paso;if(y0<0)y0=0;
   const X=x=>L+(x-x0)/(x1-x0)*(W-L-R),Y=y=>T+(y1-y)/(y1-y0)*(H-T-B);
   let g='';for(let y=y0;y<=y1+1e-9;y+=paso)g+=`<line x1="${L}" y1="${Y(y).toFixed(1)}" x2="${W-R}" y2="${Y(y).toFixed(1)}" stroke="#2a2a30"/><text x="${L-5}" y="${(Y(y)+3).toFixed(1)}" fill="#8a8a99" font-size="9" text-anchor="end">${y}</text>`;
@@ -700,7 +702,8 @@ const txtSerieH=(s,dz)=>`${s.r}×${num(s.kg)?fmtKg(num(s.kg))+' kg':'sin peso'}$
 // Todas las veces que hizo un ejercicio (la más nueva primero), con mejor serie, fuerza estimada, kilos totales y descansos.
 function sesionesEj(nombre){return entrenosOrd().map(e=>{const ej=(e.ej||[]).find(x=>normN(x.n)===normN(nombre));if(!ej||!(ej.series||[]).length)return null;
   const ss=ej.series,b=mejor(ss),rm=Math.max(...ss.map(s=>(num(s.kg)||0)*(1+(num(s.r)||0)/30))),vol=ss.reduce((t,s)=>t+(num(s.kg)||0)*(num(s.r)||0),0),reps=ss.reduce((t,s)=>t+(num(s.r)||0),0);
-  return {id:e.id,f:e.f,curso:e.estado==='en curso',ss,b,rm,vol,reps,dz:descansos(e)};}).filter(Boolean);}
+  const pcE=num(e.pc)||(typeof pesoDeFecha==='function'&&num((pesoDeFecha(e.f)||{}).kg))||0;
+  return {id:e.id,f:e.f,curso:e.estado==='en curso',ss,b,rm,vol,reps,pc:pcE,dz:descansos(e)};}).filter(Boolean);}
 function htmlSesiones(ses,conPeso){return `<div class="hist">${ses.map((x,i)=>{const ant=ses[i+1],sube=ant&&conPeso&&x.rm>ant.rm+0.01,baja=ant&&conPeso&&x.rm<ant.rm-0.01;
   return `<div class="hrow"><div class="row sp" style="flex-wrap:nowrap"><b>${x.curso?'Hoy (en curso)':fechaLinda(x.f)+` <span class="mu" style="font-weight:400">${x.f.slice(0,4)}</span>`}</b>
     <span class="mu" style="white-space:nowrap">${conPeso?`${fmt(x.vol)} kg tot. · ≈${fmtKg(x.rm)} kg`:x.reps+' reps'} ${sube?'<span style="color:var(--accent)">▲</span>':baja?'<span style="color:var(--amber)">▼</span>':''}</span></div>
@@ -753,7 +756,7 @@ function htmlPlanRec(pl){if(!pl)return '';const u=pl.conPeso?' kg':' reps';
   return `<div class="mu" style="font-size:.85rem;margin-top:4px">🎯 Para pasar el récord: ${pl.ss.map((x,j)=>`<span${j?'':' style="color:var(--text);font-weight:700"'}>S${x.n} ${pl.conPeso?x.r+'×'+fmtKg(x.kg):x.r}</span>`).join(' · ')} <span style="white-space:nowrap">(${fmt(pl.total)} de ${fmt(pl.meta)}${u})</span></div>`;}
 function usarRecord(i){const enc=entrenoEnCurso();if(!enc||!enc.ej[i])return;const rec=recordEj(enc.ej[i].n);if(!rec)return;
   const r=$('r-'+i),k=$('k-'+i);if(r)r.value=rec.r;if(k)k.value=rec.kg?String(rec.kg).replace('.',','):'';toast('Puse tu récord: '+txtRec(rec));}
-function verHistEj(n){if(!sesionesEj(n).length){toast('Todavía no hay historial de '+n);return;}ejGraf=n;histVer='kg';pintar();setTimeout(()=>{const c=$('histcard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});},60);}
+function verHistEj(n){if(!sesionesEj(n).length){toast('Todavía no hay historial de '+n);return;}ejGraf=n;histVer='vol';pintar();setTimeout(()=>{const c=$('histcard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});},60);}
 const ENERGIA=[[1,'😫 Sin pilas'],[2,'😐 Normal'],[3,'💪 Con todo']];
 function calificarEnt(id,v){const e=S.entrenos&&S.entrenos[id];if(!e)return;guardarEnc(Object.assign({},e,{id,energia:v}));toast('Guardado');}
 function notaEnt(id){const e=S.entrenos&&S.entrenos[id],el=$('ent-nota');if(!e||!el)return;const n=el.value.trim();document.activeElement&&document.activeElement.blur();
@@ -839,12 +842,15 @@ function pEntreno(){
     if(!ejGraf||!nombres.some(n=>normN(n)===normN(ejGraf)))ejGraf=nombres[0];
     const ses=sesionesEj(ejGraf);
     const conPeso=ses.some(x=>x.rm>0);
-    const pts=ses.slice().reverse().map(x=>({f:x.f,y:histVer==='rm'&&conPeso?Math.round(x.rm*10)/10:histVer==='vol'&&conPeso?Math.round(x.vol):conPeso?x.b.kg:x.reps}));
-    const unidad=conPeso?(histVer==='vol'?'kg totales':'kg'):'reps';
+    // 08/12 (él): de entrada muestra los KILOS MOVIDOS de cada día. Sin peso (dominadas): reps × tu peso del cuerpo de ese día.
+    const sinPc=!conPeso&&ses.some(x=>!x.pc),kgCuerpo=!conPeso&&!sinPc&&histVer!=='reps';
+    const pts=ses.slice().reverse().map(x=>({f:x.f,y:histVer==='rm'&&conPeso?Math.round(x.rm*10)/10:histVer==='vol'&&conPeso?Math.round(x.vol):conPeso?x.b.kg:kgCuerpo?Math.round(x.reps*x.pc):x.reps}));
+    if(conPeso&&histVer==='vol'){const z=pts.filter(x=>x.y>0);if(z.length)pts.splice(0,pts.length,...z);} // días sin peso (en casa) no cuentan
+    const unidad=conPeso?(histVer==='vol'?'kg movidos':'kg'):kgCuerpo?'kg movidos':'reps';
     const rec=recordEj(ejGraf);
     h+=`<div class="card" id="histcard"><h2>📈 Historial por ejercicio</h2>
       <select onchange="ejGraf=this.value;this.blur();pintar()">${nombres.map(n=>`<option ${normN(n)===normN(ejGraf)?'selected':''}>${esc(n)}</option>`).join('')}</select>
-      ${conPeso?`<div class="row" style="margin-top:8px;gap:6px">${[['kg','Peso más alto'],['rm','Fuerza (1 rep. estimada)'],['vol','Kilos totales']].map(([k,n])=>`<button class="chip ${histVer===k?'on':''}" onclick="histVer='${k}';pintar()">${n}</button>`).join('')}</div>`:''}
+      ${conPeso||!sinPc?`<div class="row" style="margin-top:8px;gap:6px">${(conPeso?[['vol','Kilos movidos'],['kg','Peso más alto'],['rm','Fuerza (1 rep. estimada)']]:[['vol','Kilos movidos (con tu peso)'],['reps','Repeticiones']]).map(([k,n])=>`<button class="chip ${histVer===k?'on':''}" onclick="histVer='${k}';pintar()">${n}</button>`).join('')}</div>`:''}
       <div style="margin-top:8px">${graficoGrande(pts,unidad,pts[0]&&pts[0].f,pts.length?pts[pts.length-1].f:hoy())}</div>
       <div class="mu" style="margin:4px 0 10px">${ses.length} ${ses.length===1?'vez':'veces'}${rec?` · 🏆 récord: <b class="oro">${txtRec(rec)}</b> (${fechaCorta(rec.f)})`:''}. Fuerza estimada = cuánto levantarías a 1 repetición. ⏱ = descanso antes de esa serie.</div>
       ${htmlSesiones(ses,conPeso)}</div>`;
