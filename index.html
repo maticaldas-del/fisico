@@ -267,8 +267,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.52';
+const APP_VERSION='1.53';
 const APP_CAMBIOS=[
+  {v:'1.53',f:'08/12',h:'18:00',c:[{n:3,t:'Descanso: con la app abierta, al terminar suenan 2 pitidos cortos que frenan la música un segundo y la dejan seguir. Con la app cerrada o en otra app suena la notificación del iPhone.'}]},
   {v:'1.52',f:'08/12',h:'17:40',c:[{n:3,t:'Dominadas: ahora cuentan kilos movidos = tu peso del cuerpo ese día + el lastre, por cada repetición (sin peso = sólo tu peso). Suman al total del entreno, al récord, al plan 🎯 y al gráfico. Sentadilla y press siguen contando sólo la barra.'}]},
   {v:'1.51',f:'08/12',h:'17:30',c:[{n:2,t:'Historial: de entrada muestra "Todo el entreno": los kilos movidos de todos los ejercicios sumados, día por día, con tu récord y cuánto subiste o bajaste. Las dominadas vuelven a contarse en repeticiones.'}]},
   {v:'1.50',f:'08/12',h:'15:10',c:[{n:2,t:'Historial por ejercicio: de entrada muestra los kilos movidos de cada día. En dominadas (sin peso) cuenta repeticiones × tu peso del cuerpo ese día; con un botón ves las repeticiones.'}]},
@@ -978,8 +979,11 @@ const descSeg=()=>meta('descanso')||180;
 const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 // El sonido sólo se habilita después de un toque en la pantalla (regla de los navegadores).
 function prepararAudio(){}
-// 22/11: la app NO hace ningún sonido (cualquier audio de una página le corta la música en el iPhone). El aviso es la notificación + el parpadeo.
-const SIN_SONIDO=true;
+// 22/11: la app no hacía ningún sonido (el audio largo del descanso le cortaba la música 3 minutos).
+// 08/12 (él): "que suene en todos lados... que corte todo durante ese segundo que suena": al terminar el descanso, con la app abierta,
+// suenan 2 pitidos cortos con la sesión de audio 'transient-solo' (frena la música ese instante y después la deja seguir).
+// Nunca más el audio largo durante el descanso. Con la app cerrada o en otra app suena la notificación (sonido del iPhone).
+const SIN_SONIDO=false;
 function beepWebAudio(){if(!_audio)return;try{const t0=_audio.currentTime+0.05;for(let i=0;i<3;i++){const o=_audio.createOscillator(),g=_audio.createGain(),t=t0+i*0.35;
   o.type='square';o.frequency.value=i%2?1175:880;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.9,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.25);
   o.connect(g);g.connect(_audio.destination);o.start(t);o.stop(t+0.27);}}catch(_){}}
@@ -997,7 +1001,8 @@ function sesionAudio(tipo){if(SIN_SONIDO)return;try{if(navigator.audioSession&&n
 // iPhone sólo deja sonar un audio que antes arrancó con un toque: al anotar la serie se "desbloquea" (suena mudo un instante, sin cortar la música).
 function desbloquearBeep(){if(SIN_SONIDO)return;try{if(!_beepEl){_beepEl=new Audio(wavBeep());_beepEl.preload='auto';}if(_beepOk)return;sesionAudio('ambient');const a=_beepEl;a.muted=true;
   const fin=()=>{try{a.pause();a.currentTime=0;}catch(_){}a.muted=false;_beepOk=true;};const pr=a.play();if(pr&&pr.then)pr.then(fin).catch(()=>{a.muted=false;});else fin();}catch(_){}}
-function pitar(){if(SIN_SONIDO)return;const fuerte=modoSonido()==='fuerte';sesionAudio(fuerte?'playback':'ambient');let ok=false;
+let _soltarAudio=null;
+function pitar(){if(SIN_SONIDO)return;sesionAudio('transient-solo');clearTimeout(_soltarAudio);_soltarAudio=setTimeout(()=>sesionAudio('ambient'),2500);let ok=false;
   try{if(_beepEl&&_beepOk){_beepEl.muted=false;_beepEl.volume=1;_beepEl.currentTime=0;const pr=_beepEl.play();ok=true;if(pr&&pr.catch)pr.catch(()=>beepWebAudio());}}catch(_){}
   if(!ok)beepWebAudio();}
 // Modo Fuerte: durante el descanso suena un audio "mudo" que al final trae los pitidos. Como es un audio que se está reproduciendo,
@@ -1009,7 +1014,7 @@ function wavLargo(seg){const sr=8000,n=Math.ceil((seg+20)*sr),b=new Uint8Array(4
   for(let r=0;r<13;r++)for(let k=0;k<3;k++){const t0=seg+r*1.5+k*0.33,f=k%2?1175:880,i0=Math.floor(t0*sr),i1=Math.min(n,Math.floor((t0+0.25)*sr));
     for(let i=i0;i<i1;i++){const t=i/sr,env=Math.min(1,(t-t0)/0.01,(t0+0.25-t)/0.02);b[44+i]=Math.round(128+(Math.sin(2*Math.PI*f*t)>=0?1:-1)*env*0.9*127);}}
   return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));}
-function sonarDescansoLargo(seg){pararLargo();if(SIN_SONIDO||modoSonido()!=='fuerte'||!(seg>0))return;
+function sonarDescansoLargo(seg){pararLargo();return;/* 08/12: nunca (cortaba la música todo el descanso) */if(SIN_SONIDO||modoSonido()!=='fuerte'||!(seg>0))return;
   try{sesionAudio('playback');_largoUrl=wavLargo(Math.round(seg));const a=new Audio(_largoUrl);a.volume=1;_largo=a;a.onended=()=>{pararLargo();sesionAudio('ambient');};
     a.play().catch(()=>{});
     if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:'⏱️ Descanso',artist:'Físico · suena cuando termina'});navigator.mediaSession.setActionHandler('pause',()=>cortarDescanso());}catch(_){}}
@@ -1088,7 +1093,7 @@ function sumarDescanso(s){if(!_descFin)return;const yaTermino=_sonado,base=_sona
 function cortarDescanso(){if(_descFin&&!_sonado)cancelarPush();pararAlarma();pararLargo();sesionAudio('ambient');_descFin=0;_sonado=false;clearInterval(_descInt);_descInt=null;guardarDesc();soltarPantalla();tickDescanso();}
 // Alarma fuerte: pita cada 1,5 s durante 20 s y la pantalla parpadea en verde, hasta que toque la pantalla.
 let _alarmaInt=null;
-function alarma(){pararAlarma();document.body.classList.add('flash');const lg=largoSonando();if(!lg)pitar();let n=0;_alarmaInt=setInterval(()=>{if(!lg)pitar();if(++n>=13)pararAlarma();},1500);}
+function alarma(){pararAlarma();document.body.classList.add('flash');const lg=largoSonando();if(!lg)pitar();let n=0;_alarmaInt=setInterval(()=>{if(!lg&&n<1)pitar();if(++n>=13)pararAlarma();},1500);}
 function pararAlarma(){const sonaba=!!_alarmaInt;clearInterval(_alarmaInt);_alarmaInt=null;document.body.classList.remove('flash');try{_beepEl&&_beepEl.pause();}catch(_){}if(sonaba){pararLargo();setTimeout(()=>sesionAudio('ambient'),300);}}
 document.addEventListener('pointerdown',()=>{if(_alarmaInt)pararAlarma();},true);
 function tickDescanso(){

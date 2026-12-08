@@ -1,6 +1,6 @@
 // Service worker de Físico: guarda la app (mismo origen) para que abra como app instalada y sin internet.
 // Cada vez que se toca index.html se sube este número: así el teléfono baja la versión nueva sola.
-const CACHE = "fisico-v54";
+const CACHE = "fisico-v55";
 const ARCHIVOS = [".", "index.html", "manifest.webmanifest", "icon.svg"];
 
 self.addEventListener("install", (e) => {
@@ -43,7 +43,7 @@ self.addEventListener("push", (e) => {
   e.waitUntil(
     self.registration.showNotification(d.t || "💪 ¡A la próxima serie!", {
       body: d.b || "Terminó el descanso.", tag: d.tag || "descanso", renotify: true,
-      icon: "icon.svg", badge: "icon.svg", vibrate: [400, 150, 400],
+      icon: "icon.svg", badge: "icon.svg", vibrate: [400, 150, 400], silent: false,
     })
   );
 });

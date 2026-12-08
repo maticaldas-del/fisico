@@ -66,8 +66,11 @@ Subir cada cambio a `main` con un mensaje claro.
   carpeta `worker`, nombre `fisico-avisos`). Al anotar una serie la app hace POST `/programar` {dev, sub, en: segundos};
   el servicio pone una alarma y manda un Web Push cifrado (RFC 8291 + VAPID). `/cancelar` si toca Listo o si la app está
   abierta cuando termina. `/probar` manda uno ya. `/vapid` da la llave pública.
-- 22/11: la app NO hace ningún sonido ("no quiero que se salga por nada la música": cualquier audio de la página le corta
-  la música en el iPhone). `SIN_SONIDO=true` en index.html. El aviso es sólo la notificación + la pantalla que parpadea.
+- 08/12 (él: "que suene en todos lados... que corte todo durante ese segundo que suena"): `SIN_SONIDO=false`. Con la app abierta,
+  al terminar el descanso suenan 2 pitidos cortos con `navigator.audioSession.type='transient-solo'` (frena la música ese instante y
+  la deja seguir) y vuelve a 'ambient'. NUNCA el audio largo durante el descanso (22/11 eso le cortaba la música los 3 minutos).
+  Con la app cerrada o en otra app: el sonido es el de la notificación del iPhone (no se puede forzar con el teléfono en silencio).
+  Descanso: 3 min para todos los ejercicios (`config.descanso` 180).
 - SIN claves en el repositorio: las llaves VAPID se crean solas la primera vez adentro del servicio (Durable Object "llaves").
 - 30/11: el servicio que ANDA es el del servidor de CYC (lo armó el chat de CYC con la misma API): `config.avisosUrl` =
   https://174-138-92-54.sslip.io/fisico-avisos (llaves VAPID propias de Físico, sólo en ese servidor). `worker/` queda como referencia.
