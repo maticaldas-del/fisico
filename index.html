@@ -267,8 +267,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.53';
+const APP_VERSION='1.54';
 const APP_CAMBIOS=[
+  {v:'1.54',f:'08/12',h:'18:25',c:[{n:1,t:'Entreno terminado: al elegir cómo te sentiste se guarda (con la nota si escribiste una) y la tarjeta se va.'}]},
   {v:'1.53',f:'08/12',h:'18:00',c:[{n:3,t:'Descanso: con la app abierta, al terminar suenan 2 pitidos cortos que frenan la música un segundo y la dejan seguir. Con la app cerrada o en otra app suena la notificación del iPhone.'}]},
   {v:'1.52',f:'08/12',h:'17:40',c:[{n:3,t:'Dominadas: ahora cuentan kilos movidos = tu peso del cuerpo ese día + el lastre, por cada repetición (sin peso = sólo tu peso). Suman al total del entreno, al récord, al plan 🎯 y al gráfico. Sentadilla y press siguen contando sólo la barra.'}]},
   {v:'1.51',f:'08/12',h:'17:30',c:[{n:2,t:'Historial: de entrada muestra "Todo el entreno": los kilos movidos de todos los ejercicios sumados, día por día, con tu récord y cuánto subiste o bajaste. Las dominadas vuelven a contarse en repeticiones.'}]},
@@ -770,7 +771,7 @@ function usarRecord(i){const enc=entrenoEnCurso();if(!enc||!enc.ej[i])return;con
   const r=$('r-'+i),k=$('k-'+i);if(r)r.value=rec.r;if(k)k.value=rec.kg?String(rec.kg).replace('.',','):'';toast('Puse tu récord: '+txtRec(rec));}
 function verHistEj(n){if(!sesionesEj(n).length){toast('Todavía no hay historial de '+n);return;}ejGraf=n;histVer='vol';pintar();setTimeout(()=>{const c=$('histcard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});},60);}
 const ENERGIA=[[1,'😫 Sin pilas'],[2,'😐 Normal'],[3,'💪 Con todo']];
-function calificarEnt(id,v){const e=S.entrenos&&S.entrenos[id];if(!e)return;guardarEnc(Object.assign({},e,{id,energia:v}));toast('Guardado');}
+function calificarEnt(id,v){const e=S.entrenos&&S.entrenos[id];if(!e)return;const el=$('ent-nota'),n=el&&el.value.trim(),o=Object.assign({},e,{id,energia:v});if(n)o.nota=n;guardarEnc(o);toast('💪 Guardado');window.scrollTo(0,0);}
 function notaEnt(id){const e=S.entrenos&&S.entrenos[id],el=$('ent-nota');if(!e||!el)return;const n=el.value.trim();document.activeElement&&document.activeElement.blur();
   const o=Object.assign({},e,{id});if(n)o.nota=n;else delete o.nota;guardarEnc(o);toast('Nota guardada');}
 // Resumen de un entreno terminado (lo guardado o, en los viejos, calculado).
@@ -832,7 +833,8 @@ function pEntreno(){
       <button class="peligro chico" style="width:100%;margin-top:10px" onclick="borrar('entrenos/${enc.id}','¿Descartar el entreno de hoy?')">Descartar</button>`;
   } else {
     // El entreno de hoy ya terminado: resumen, cómo se sintió (energía) y una nota.
-    const he=entrenosOrd().find(e=>e.estado==='hecho'&&e.f===hoy());
+    // 08/12 (él): al elegir cómo se sintió, se guarda y la tarjeta se va.
+    const he=entrenosOrd().find(e=>e.estado==='hecho'&&e.f===hoy()&&!e.energia);
     if(he){const r=resumenEnt(he);
       h+=`<div class="card hecho"><h2 style="margin:0 0 6px">✅ Entreno de hoy guardado</h2>
         <div class="mu">${he.dur?durTxt(he.dur*60000)+' · ':''}${r.ns} series · ${fmt(r.vol)} kg levantados en total${r.recs.length?` · 🏆 récord en ${r.recs.map(esc).join(', ')}`:''}</div>
