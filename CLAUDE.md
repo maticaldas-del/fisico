@@ -39,7 +39,7 @@ Subir cada cambio a `main` con un mensaje claro.
   - `peso/{id}`: `{f:'AAAA-MM-DD', kg, cintura, pecho, brazo, pierna, grasa, t}` (todo menos `f` es opcional; medidas en cm, grasa en %).
   - `entrenos/{id}`: `{f, rutina: id de la rutina, rutinaN: nombre, estado:'en curso'|'hecho', ej:[{n:'Press banca', plan:'4×8', grupo, series:[{r:8, kg:60, t: hora, desc: segundos desde la serie anterior}]}], t,
     inicio, fin, dur (min), descPlan (descanso elegido, s), pc (peso del cuerpo ese día), ns (series), vol (kg totales), recs (ejercicios con récord histórico),
-    energia (1 sin pilas, 2 normal, 3 con todo), nota}`. 30/11: el récord de cada ejercicio = los KILOS MOVIDOS en un día (suma de peso × reps de todas las series; sin peso → suma de reps); en la tarjeta dice el récord y "Hoy llevás", y avisa al superarlo;
+    energia (1 sin pilas, 2 normal, 3 con todo), nota}`. 30/11: el récord de cada ejercicio = los KILOS MOVIDOS en un día (suma de peso × reps de todas las series; 08/12: en dominadas/fondos/flexiones el peso de cada rep = peso del cuerpo ese día (`pc` o el último pesaje) + lastre; sentadilla y press sólo la barra). El Historial arranca en "Todo el entreno" (kilos movidos de todos los ejercicios por día); en la tarjeta dice el récord y "Hoy llevás", y avisa al superarlo;
     tocando el nombre se abre su historial. Un entreno "en curso" de otro día se cierra solo (con series) o se borra (vacío).
   - `rutinas/{id}`: `{n:'Pecho y tríceps', orden:1, ejercicios:[{n, series, reps, kg}]}`. La rutina que "toca" es la que sigue (por `orden`) a la última hecha.
   - `comidas/{id}`: `{f, m:'desayuno'|'almuerzo'|'merienda'|'cena'|'colacion', n:'Pollo con arroz', kcal, p, c, g, t}`.
