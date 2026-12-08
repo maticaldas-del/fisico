@@ -267,8 +267,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.51';
+const APP_VERSION='1.52';
 const APP_CAMBIOS=[
+  {v:'1.52',f:'08/12',h:'17:40',c:[{n:3,t:'Dominadas: ahora cuentan kilos movidos = tu peso del cuerpo ese día + el lastre, por cada repetición (sin peso = sólo tu peso). Suman al total del entreno, al récord, al plan 🎯 y al gráfico. Sentadilla y press siguen contando sólo la barra.'}]},
   {v:'1.51',f:'08/12',h:'17:30',c:[{n:2,t:'Historial: de entrada muestra "Todo el entreno": los kilos movidos de todos los ejercicios sumados, día por día, con tu récord y cuánto subiste o bajaste. Las dominadas vuelven a contarse en repeticiones.'}]},
   {v:'1.50',f:'08/12',h:'15:10',c:[{n:2,t:'Historial por ejercicio: de entrada muestra los kilos movidos de cada día. En dominadas (sin peso) cuenta repeticiones × tu peso del cuerpo ese día; con un botón ves las repeticiones.'}]},
   {v:'1.49',f:'05/12',h:'13:50',c:[{n:3,t:'Entreno: 🎯 plan serie por serie para pasar tu récord por poco (contando que cada serie rendís ~20 % menos, pesos de a 10 kg). Los casilleros ya traen la serie que toca y se recalcula con lo que vas haciendo.'}]},
@@ -686,10 +687,15 @@ const superaRec=(s,rec)=>!!rec&&(puntaje(s)>puntaje(rec)||(puntaje(s)===puntaje(
 function mejorSerieRec(series){let b=null;for(const s of series||[]){const x={kg:num(s.kg)||0,r:num(s.r)||0};if(x.r&&(!b||superaRec(x,b)))b=x;}return b;}
 // 30/11 (él): el récord de un ejercicio = los KILOS MOVIDOS en un día (suma de peso × reps de todas las series).
 // Sin peso (dominadas): la suma de repeticiones. salvo = entreno que no cuenta; hasta = sólo hasta esa fecha.
-const volSeries=ss=>{let kg=0,r=0;for(const s of ss||[]){const k=num(s.kg)||0,x=num(s.r)||0;kg+=k*x;r+=x;}return {vol:Math.round(kg),reps:r};};
+// 08/12 (él): en dominadas (y fondos, flexiones) se mueve el cuerpo: kilos de cada rep = su peso del cuerpo ese día + el lastre.
+// En los demás (sentadilla, press...) sólo cuenta el peso de la barra/mancuernas.
+const CORPORAL=/dominad|fondo|flexi[oó]n|chin.?up|pull.?up/i;
+function pcEnt(e){if(e&&num(e.pc))return num(e.pc);const f=(e&&e.f)||hoy(),ps=pesosOrd(),u=ps.filter(p=>p.f<=f).pop()||ps[0];return u?num(u.kg)||0:0;}
+const kgEf=(n,kg,pc)=>(num(kg)||0)+(CORPORAL.test(n||'')?pc||0:0);
+const volSeries=(ss,n,pc)=>{let kg=0,r=0;for(const s of ss||[]){const k=kgEf(n,s.kg,pc),x=num(s.r)||0;kg+=k*x;r+=x;}return {vol:Math.round(kg),reps:r};};
 const puntajeVol=x=>x.vol>0?x.vol:x.reps/1000;
 function recordEj(nombre,salvo,hasta){let rec=null;for(const e of entrenosOrd()){if(e.id===salvo||(hasta&&e.f>hasta))continue;const ej=(e.ej||[]).find(x=>normN(x.n)===normN(nombre));if(!ej||!(ej.series||[]).length)continue;
-  const v=volSeries(ej.series);if(!rec||puntajeVol(v)>puntajeVol(rec))rec=Object.assign(v,{f:e.f});}return rec;}
+  const v=volSeries(ej.series,ej.n,pcEnt(e));if(!rec||puntajeVol(v)>puntajeVol(rec))rec=Object.assign(v,{f:e.f});}return rec;}
 // "Superaste la última vez": más peso, o el mismo peso con más repeticiones.
 const supera=(s,rec)=>!!rec&&(s.kg>rec.kg||(s.kg===rec.kg&&s.r>rec.r));
 const txtRec=x=>x?(x.vol>0?fmt(x.vol)+' kg movidos':x.reps+' reps'):'';
@@ -702,7 +708,7 @@ const txtDesc=sg=>sg!=null&&sg>0&&sg<=900?`<span class="desc">⏱${mmss(sg)}</sp
 const txtSerieH=(s,dz)=>`${s.r}×${num(s.kg)?fmtKg(num(s.kg))+' kg':'sin peso'}${dz?txtDesc(dz(s)):''}`;
 // Todas las veces que hizo un ejercicio (la más nueva primero), con mejor serie, fuerza estimada, kilos totales y descansos.
 function sesionesEj(nombre){return entrenosOrd().map(e=>{const ej=(e.ej||[]).find(x=>normN(x.n)===normN(nombre));if(!ej||!(ej.series||[]).length)return null;
-  const ss=ej.series,b=mejor(ss),rm=Math.max(...ss.map(s=>(num(s.kg)||0)*(1+(num(s.r)||0)/30))),vol=ss.reduce((t,s)=>t+(num(s.kg)||0)*(num(s.r)||0),0),reps=ss.reduce((t,s)=>t+(num(s.r)||0),0);
+  const pc=pcEnt(e),ss=ej.series,b=mejor(ss),rm=Math.max(...ss.map(s=>kgEf(ej.n,s.kg,pc)*(1+(num(s.r)||0)/30))),vol=ss.reduce((t,s)=>t+kgEf(ej.n,s.kg,pc)*(num(s.r)||0),0),reps=ss.reduce((t,s)=>t+(num(s.r)||0),0);
   return {id:e.id,f:e.f,curso:e.estado==='en curso',ss,b,rm,vol,reps,dz:descansos(e)};}).filter(Boolean);}
 function htmlSesiones(ses,conPeso){return `<div class="hist">${ses.map((x,i)=>{const ant=ses[i+1],sube=ant&&conPeso&&x.rm>ant.rm+0.01,baja=ant&&conPeso&&x.rm<ant.rm-0.01;
   return `<div class="hrow"><div class="row sp" style="flex-wrap:nowrap"><b>${x.curso?'Hoy (en curso)':fechaLinda(x.f)+` <span class="mu" style="font-weight:400">${x.f.slice(0,4)}</span>`}</b>
@@ -720,14 +726,15 @@ function toggleHistEj(i){const enc=entrenoEnCurso();if(!enc||!enc.ej[i])return;c
 // 30/11 (él): mientras escribe repeticiones y peso, dice al toque si con ESA serie llega al récord de kilos movidos,
 // lo pasa o queda abajo, y cuánto tendría que hacer (reps con ese peso) en lo que le queda para alcanzarlo.
 function textoProy(ej,encId,r,kg){r=num(r)||0;kg=num(kg)||0;const rec=recordEj(ej.n,encId);if(!rec||!r)return '';
-  const hoyV=volSeries(ej.series),conPeso=rec.vol>0;
+  const pc=pcEnt(S.entrenos&&S.entrenos[encId]),kgL=kg,lbl=kgL?fmtKg(kgL):(CORPORAL.test(ej.n)?'sin lastre':'0');kg=kgEf(ej.n,kg,pc);
+  const hoyV=volSeries(ej.series,ej.n,pc),conPeso=rec.vol>0;
   const meta=conPeso?rec.vol:rec.reps,ya=conPeso?hoyV.vol:hoyV.reps,esta=conPeso?r*kg:r,total=ya+esta,u=conPeso?' kg':' reps';
   if(total>meta)return `<b style="color:var(--accent)">🏆 Con esta serie: ${fmt(total)}${u} · superás el récord por ${fmt(total-meta)}</b>`;
   if(total===meta)return `<b style="color:var(--accent)">Con esta igualás el récord (${fmt(meta)}${u}) · 1 rep más y lo superás</b>`;
   const falta=meta-total,rg=rangoDe(ej.plan),quedan=rg?Math.max(0,rg.series-(ej.series||[]).length-1):0,uni=conPeso?kg:1;
   let como='';
-  if(quedan>0&&uni)como=` → para superarlo, después ${quedan===1?'':'en cada una '}<b>${Math.ceil((falta+1)/quedan/uni)}${conPeso?'×'+fmtKg(kg):' reps'}</b>`;
-  else if(uni)como=` → para superarlo con esta: <b>${conPeso?Math.ceil((meta-ya+1)/kg)+'×'+fmtKg(kg):(meta-ya+1)+' reps'}</b>`;
+  if(quedan>0&&uni)como=` → para superarlo, después ${quedan===1?'':'en cada una '}<b>${Math.ceil((falta+1)/quedan/uni)}${conPeso?'×'+lbl:' reps'}</b>`;
+  else if(uni)como=` → para superarlo con esta: <b>${conPeso?Math.ceil((meta-ya+1)/kg)+'×'+lbl:(meta-ya+1)+' reps'}</b>`;
   return `<span style="color:var(--amber)">Con esta: ${fmt(total)} de ${fmt(meta)}${u} · faltan ${fmt(falta)}</span>${como}`;}
 function proyEj(i){const enc=entrenoEnCurso(),el=$('proy-'+i);if(!enc||!el||!enc.ej[i])return;el.innerHTML=textoProy(enc.ej[i],enc.id,$('r-'+i)&&$('r-'+i).value,$('k-'+i)&&$('k-'+i).value);}
 // 05/12 (él): plan SERIE POR SERIE para pasar el récord por poco. Cada serie rinde ~20 % menos que la anterior (kilos movidos),
@@ -735,13 +742,17 @@ function proyEj(i){const enc=entrenoEnCurso(),el=$('proy-'+i);if(!enc||!el||!enc
 // Se recalcula con lo que ya hizo hoy; la serie que toca se pone en los casilleros.
 const CAIDA=0.8;
 function planRec(ej,encId,uv){const rec=recordEj(ej.n,encId);if(!rec)return null;
-  const hoyV=volSeries(ej.series),conPeso=rec.vol>0,meta=conPeso?rec.vol:rec.reps,ya=conPeso?hoyV.vol:hoyV.reps,falta=meta-ya+1;if(falta<=0)return null;
+  const pc=pcEnt(S.entrenos&&S.entrenos[encId]),corp=CORPORAL.test(ej.n)&&pc>0;
+  const hoyV=volSeries(ej.series,ej.n,pc),conPeso=rec.vol>0,meta=conPeso?rec.vol:rec.reps,ya=conPeso?hoyV.vol:hoyV.reps,falta=meta-ya+1;if(falta<=0)return null;
   const ss=ej.series||[],hechas=ss.length,rg=rangoDe(ej.plan),tot=rg?rg.series:(uv?uv.series.length:3),k=Math.max(1,tot-hechas);
   let suma=0;for(let j=0;j<k;j++)suma+=CAIDA**j;const v1=falta/suma,paso=/mancuern|lateral/i.test(ej.n)?2:10;
   const kgs=[...(uv?uv.series:[]),...ss].map(x=>num(x.kg)||0),kgMax=Math.max(paso,...kgs);
   const rMin=Math.min(5,rg?rg.min:5),rMax=Math.max(12,rg?rg.max:12);const out=[];let acum=0,prevKg=Infinity;
   for(let j=0;j<k;j++){const obj=j===k-1?falta-acum:v1*CAIDA**j;if(obj<=0)break;
     if(!conPeso){const r=Math.max(1,Math.ceil(obj));out.push({n:hechas+j+1,r,kg:0});acum+=r;continue;}
+    // Dominadas: el lastre queda como esa serie la vez anterior (o como la última de hoy); se juega con las reps.
+    if(corp){const rs=uv&&uv.series[hechas+j],lastre=(rs?num(rs.kg):hechas?num(ss[hechas-1].kg):0)||0,r=Math.max(1,Math.ceil(obj/(pc+lastre)));
+      out.push({n:hechas+j+1,r,kg:lastre,corp:true});acum+=r*(pc+lastre);continue;}
     const rs=uv&&uv.series[hechas+j],refKg=(rs&&num(rs.kg))||(hechas?num(ss[hechas-1].kg):0)||(out.length?out[out.length-1].kg:0)||kgMax;
     // Si falta poco, con el peso de esa serie y pocas reps (no bajar a un peso ridículo).
     const kRef=Math.max(paso,Math.min(prevKg,Math.round(refKg/paso)*paso));
@@ -753,7 +764,7 @@ function planRec(ej,encId,uv){const rec=recordEj(ej.n,encId);if(!rec)return null
   if(!out.length)return null;
   return {ss:out,total:ya+acum,meta,conPeso};}
 function htmlPlanRec(pl){if(!pl)return '';const u=pl.conPeso?' kg':' reps';
-  return `<div class="mu" style="font-size:.85rem;margin-top:4px">🎯 Para pasar el récord: ${pl.ss.map((x,j)=>`<span${j?'':' style="color:var(--text);font-weight:700"'}>S${x.n} ${pl.conPeso?x.r+'×'+fmtKg(x.kg):x.r}</span>`).join(' · ')} <span style="white-space:nowrap">(${fmt(pl.total)} de ${fmt(pl.meta)}${u})</span></div>`;}
+  return `<div class="mu" style="font-size:.85rem;margin-top:4px">🎯 Para pasar el récord: ${pl.ss.map((x,j)=>`<span${j?'':' style="color:var(--text);font-weight:700"'}>S${x.n} ${pl.conPeso?x.r+'×'+(x.corp&&!x.kg?'sin lastre':fmtKg(x.kg)):x.r}</span>`).join(' · ')} <span style="white-space:nowrap">(${fmt(pl.total)} de ${fmt(pl.meta)}${u})</span></div>`;}
 function usarRecord(i){const enc=entrenoEnCurso();if(!enc||!enc.ej[i])return;const rec=recordEj(enc.ej[i].n);if(!rec)return;
   const r=$('r-'+i),k=$('k-'+i);if(r)r.value=rec.r;if(k)k.value=rec.kg?String(rec.kg).replace('.',','):'';toast('Puse tu récord: '+txtRec(rec));}
 function verHistEj(n){if(!sesionesEj(n).length){toast('Todavía no hay historial de '+n);return;}ejGraf=n;histVer='vol';pintar();setTimeout(()=>{const c=$('histcard');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});},60);}
@@ -762,8 +773,8 @@ function calificarEnt(id,v){const e=S.entrenos&&S.entrenos[id];if(!e)return;guar
 function notaEnt(id){const e=S.entrenos&&S.entrenos[id],el=$('ent-nota');if(!e||!el)return;const n=el.value.trim();document.activeElement&&document.activeElement.blur();
   const o=Object.assign({},e,{id});if(n)o.nota=n;else delete o.nota;guardarEnc(o);toast('Nota guardada');}
 // Resumen de un entreno terminado (lo guardado o, en los viejos, calculado).
-function resumenEnt(e){let ns=0,vol=0;for(const x of e.ej||[]){const ss=x.series||[];ns+=ss.length;vol+=ss.reduce((t,s)=>t+(num(s.kg)||0)*(num(s.r)||0),0);}
-  return {ns:e.ns!=null?e.ns:ns,vol:e.vol!=null?e.vol:Math.round(vol),recs:e.recs||[]};}
+function resumenEnt(e){let ns=0,vol=0;const pc=pcEnt(e);for(const x of e.ej||[]){const ss=x.series||[];ns+=ss.length;vol+=volSeries(ss,x.n,pc).vol;}
+  return {ns:e.ns!=null?e.ns:ns,vol:Math.round(vol),recs:e.recs||[]};}
 function pEntreno(){
   const enc=entrenoEnCurso(),rs=rutinasOrd(),prox=proximaRutina();
   let h='<h1>Entreno</h1>';
@@ -785,7 +796,7 @@ function pEntreno(){
       // Repeticiones: las de esa serie la vez anterior si es el mismo peso; si hoy cambió el peso, las de la serie anterior de hoy.
       let repPre=ref?num(ref.r):ultimaHoy?num(ultimaHoy.r):null;
       // 05/12 (él): si hay récord para pasar, los casilleros traen la serie que toca del plan 🎯.
-      const pr=planRec(ej,enc.id,uv);if(pr){repPre=pr.ss[0].r;if(pr.conPeso)kgPre=pr.ss[0].kg;}
+      const pr=planRec(ej,enc.id,uv);if(pr){repPre=pr.ss[0].r;if(pr.conPeso)kgPre=pr.ss[0].corp&&!pr.ss[0].kg?null:pr.ss[0].kg;}
       const rg=rangoDe(ej.plan),completo=rg&&hechas>=rg.series;
       const plan=ej.plan?`<span class="mu" style="font-weight:400;font-size:.85rem"> ${esc(ej.plan)}</span>`:'';
       return {completo,html:`<div class="row sp" style="flex-wrap:nowrap;align-items:center;gap:6px"><b class="ejnom" onclick="toggleHistEj(${i})">${completo?'✓ ':''}${esc(ej.n)}${plan}</b><button class="chico hbtn" id="hbt-${i}" onclick="toggleHistEj(${i})">${ab?'📈 ▲':'📈'}</button></div>
@@ -793,7 +804,7 @@ function pEntreno(){
         <div class="mu" style="font-size:.85rem">${uv?'Última ('+fechaCorta(uv.f)+'): '+uv.series.map(s=>num(s.kg)?s.r+'×'+fmtKg(num(s.kg)):String(s.r)).join(' · '):'Primera vez'}${cj&&!hechas&&cj.tipo!=='igual'?` · <b style="color:${cj.tipo==='sube'?'var(--accent)':'var(--amber)'}">${cj.tipo==='sube'?'⬆️ subí a ':'⬇️ bajá a '}${fmtKg(cj.kg)} kg</b>`:''}</div>
         <div>${(ej.series||[]).map((s,j)=>`<span class="serie${edSer&&edSer.id===enc.id&&edSer.i===i&&edSer.j===j?' on':''}" onclick="abrirEdSerie('${enc.id}',${i},${j})">${txtSerieH(s,dz)} <span class="lapiz">✎</span><button class="x" onclick="event.stopPropagation();borrarSerie(${i},${j})" aria-label="Borrar serie">✕</button></span>`).join('')}</div>
         ${edSer&&edSer.id===enc.id&&edSer.i===i?htmlEdSerie(enc,i,edSer.j):''}
-        ${rec||hechas?`<div class="mu" style="font-size:.85rem;margin-top:6px">${rec&&rec.f===hoy()&&hechas?`🏆 <b class="oro">¡Récord hoy: ${txtRec(rec).replace(' movidos','')}!</b>`:`${rec?`🏆 <b class="oro">${txtRec(rec).replace(' movidos','')}</b> (${fechaCorta(rec.f)})`:''}${hechas?`${rec?' · ':''}hoy <b style="color:var(--text)">${txtRec(volSeries(ej.series)).replace(' movidos','')}</b>`:''}`}</div>`:''}
+        ${rec||hechas?`<div class="mu" style="font-size:.85rem;margin-top:6px">${rec&&rec.f===hoy()&&hechas?`🏆 <b class="oro">¡Récord hoy: ${txtRec(rec).replace(' movidos','')}!</b>`:`${rec?`🏆 <b class="oro">${txtRec(rec).replace(' movidos','')}</b> (${fechaCorta(rec.f)})`:''}${hechas?`${rec?' · ':''}hoy <b style="color:var(--text)">${txtRec(volSeries(ej.series,ej.n,pcEnt(enc))).replace(' movidos','')}</b>`:''}`}</div>`:''}
         ${htmlPlanRec(pr)}
         <div class="row" style="margin-top:8px">
           <div class="campo"><label for="r-${i}">Repeticiones</label><input id="r-${i}" data-h="${hechas}" inputmode="numeric" value="${repPre!=null?esc(String(repPre)):''}" oninput="proyEj(${i})"></div>
@@ -848,7 +859,7 @@ function pEntreno(){
       const pts=Object.keys(porDia).sort().map(f=>({f,y:Math.round(porDia[f])}));
       const mej=pts.reduce((m,x)=>!m||x.y>m.y?x:m,null),ult=pts[pts.length-1],ant=pts[pts.length-2];
       cuerpo=`<div style="margin-top:8px">${graficoGrande(pts,'kg movidos',pts[0]&&pts[0].f,pts.length?ult.f:hoy())}</div>
-      <div class="mu" style="margin:4px 0 4px">${pts.length} ${pts.length===1?'entreno':'entrenos'}${mej?` · 🏆 récord: <b class="oro">${fmt(mej.y)} kg</b> (${fechaCorta(mej.f)})`:''}${ult?` · último: <b style="color:var(--text)">${fmt(ult.y)} kg</b>${ant?` <span style="color:${ult.y>=ant.y?'var(--accent)':'var(--amber)'}">${ult.y>=ant.y?'▲':'▼'} ${fmt(Math.abs(ult.y-ant.y))}</span>`:''}`:''}. Suma de peso × repeticiones de todos los ejercicios (lo hecho sin peso no suma).</div>`;
+      <div class="mu" style="margin:4px 0 4px">${pts.length} ${pts.length===1?'entreno':'entrenos'}${mej?` · 🏆 récord: <b class="oro">${fmt(mej.y)} kg</b> (${fechaCorta(mej.f)})`:''}${ult?` · último: <b style="color:var(--text)">${fmt(ult.y)} kg</b>${ant?` <span style="color:${ult.y>=ant.y?'var(--accent)':'var(--amber)'}">${ult.y>=ant.y?'▲':'▼'} ${fmt(Math.abs(ult.y-ant.y))}</span>`:''}`:''}. Suma de peso × repeticiones de todos los ejercicios (en dominadas: tu peso del cuerpo + el lastre).</div>`;
     } else {
     const ses=sesionesEj(ejGraf);
     const conPeso=ses.some(x=>x.rm>0);
@@ -904,11 +915,11 @@ function agregarSerieGrupo(is){
   const recs=[],hist=[];
   for(const {i,r,kg} of datos){
     const ej=enc.ej[i];ej.series=ej.series||[];
-    const uv=ultimaVez(ej.n,enc.id),antes=uv&&mejor(uv.series),yaHoy=mejor(ej.series),rh=recordEj(ej.n,enc.id),hoyAntes=volSeries(ej.series);
+    const uv=ultimaVez(ej.n,enc.id),antes=uv&&mejor(uv.series),yaHoy=mejor(ej.series),rh=recordEj(ej.n,enc.id),hoyAntes=volSeries(ej.series,ej.n,pcEnt(enc));
     const s={r,kg,t:ahora};if(desc!=null)s.desc=desc;
     ej.series.push(s);
     // 🏆 Récord histórico: la serie que más kilos movió (peso × repeticiones).
-    const hoyAhora=volSeries(ej.series);
+    const hoyAhora=volSeries(ej.series,ej.n,pcEnt(enc));
     if(rh&&puntajeVol(hoyAhora)>puntajeVol(rh)&&!(puntajeVol(hoyAntes)>puntajeVol(rh)))hist.push((is.length>1?ej.n+': ':'')+txtRec(hoyAhora)+', antes '+txtRec(rh));
     // Aviso de "superaste la última vez" (una vez por día).
     else if(antes&&supera({kg,r},antes)&&!(yaHoy&&supera(yaHoy,antes)))recs.push((is.length>1?ej.n+': ':'')+'antes '+txtSeries([antes]));
@@ -932,7 +943,7 @@ function htmlEdSerie(e,i,j){const s=((e.ej||[])[i]||{}).series&&e.ej[i].series[j
 function guardarEdSerie(){if(!edSer)return;const {id,i,j}=edSer,e0=S.entrenos&&S.entrenos[id];if(!e0)return;
   const r=num($('es-r').value),kg=num($('es-k').value)||0;if(!r||r<1){toast('Poné las repeticiones','err');return;}
   const e=JSON.parse(JSON.stringify(e0));e.id=id;const s=e.ej[i].series[j];s.r=r;s.kg=kg;
-  if(e.estado==='hecho'){let ns=0,vol=0;for(const x of e.ej||[]){const ss=x.series||[];ns+=ss.length;vol+=ss.reduce((t,q)=>t+(num(q.kg)||0)*(num(q.r)||0),0);}e.ns=ns;e.vol=Math.round(vol);}
+  if(e.estado==='hecho'){let ns=0,vol=0;const pc=pcEnt(e);for(const x of e.ej||[]){const ss=x.series||[];ns+=ss.length;vol+=volSeries(ss,x.n,pc).vol;}e.ns=ns;e.vol=Math.round(vol);}
   document.activeElement&&document.activeElement.blur();edSer=null;guardarEnc(e);toast('Serie corregida: '+r+'×'+(kg?fmtKg(kg)+' kg':'sin peso'));}
 function borrarSerie(i,j){const enc=entrenoEnCurso();if(!enc)return;enc.ej[i].series.splice(j,1);guardarEnc(enc);}
 function agregarEjercicio(){const enc=entrenoEnCurso();const n=$('e-nuevo').value.trim();if(!enc||!n)return;enc.ej=enc.ej||[];enc.ej.push({n,series:[]});document.activeElement&&document.activeElement.blur();guardarEnc(enc);}
@@ -945,9 +956,9 @@ function terminarEntreno(){const enc=entrenoEnCurso();if(!enc)return;
 function cerrarEntreno(enc,ahora){
   const ts=(enc.ej||[]).flatMap(x=>(x.series||[]).map(s=>s.t||0)).filter(Boolean),lastT=ts.length?Math.max(...ts):0;
   const fin=lastT&&ahora-lastT>15*60000?lastT+120000:ahora;
-  let ns=0,vol=0;const recs=[];
-  for(const x of enc.ej||[]){const ss=x.series||[];ns+=ss.length;vol+=ss.reduce((t,s)=>t+(num(s.kg)||0)*(num(s.r)||0),0);
-    const v=volSeries(ss),ant=recordEj(x.n,enc.id,enc.f);if(ss.length&&ant&&puntajeVol(v)>puntajeVol(ant))recs.push(x.n);}
+  let ns=0,vol=0;const recs=[],pc=pcEnt(enc);
+  for(const x of enc.ej||[]){const ss=x.series||[];ns+=ss.length;
+    const v=volSeries(ss,x.n,pc);vol+=v.vol;const ant=recordEj(x.n,enc.id,enc.f);if(ss.length&&ant&&puntajeVol(v)>puntajeVol(ant))recs.push(x.n);}
   const o=Object.assign({},enc,{estado:'hecho',fin,dur:Math.max(1,Math.round((fin-inicioEnc(enc))/60000)),ns,vol:Math.round(vol),recs});
   if(o.pc==null){const pc=pesoDeFecha(enc.f);if(pc&&num(pc.kg))o.pc=num(pc.kg);}
   guardarEnc(o);
