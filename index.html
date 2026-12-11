@@ -267,8 +267,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.54';
+const APP_VERSION='1.55';
 const APP_CAMBIOS=[
+  {v:'1.55',f:'11/12',h:'20:45',c:[{n:1,t:'Entreno: "Terminar entreno" ahora pregunta antes de cerrar, para que no se cierre sin querer.'}]},
   {v:'1.54',f:'08/12',h:'18:25',c:[{n:1,t:'Entreno terminado: al elegir cómo te sentiste se guarda (con la nota si escribiste una) y la tarjeta se va.'}]},
   {v:'1.53',f:'08/12',h:'18:00',c:[{n:3,t:'Descanso: con la app abierta, al terminar suenan 2 pitidos cortos que frenan la música un segundo y la dejan seguir. Con la app cerrada o en otra app suena la notificación del iPhone.'}]},
   {v:'1.52',f:'08/12',h:'17:40',c:[{n:3,t:'Dominadas: ahora cuentan kilos movidos = tu peso del cuerpo ese día + el lastre, por cada repetición (sin peso = sólo tu peso). Suman al total del entreno, al récord, al plan 🎯 y al gráfico. Sentadilla y press siguen contando sólo la barra.'}]},
@@ -953,6 +954,8 @@ function agregarEjercicio(){const enc=entrenoEnCurso();const n=$('e-nuevo').valu
 function terminarEntreno(){const enc=entrenoEnCurso();if(!enc)return;
   const hechas=(enc.ej||[]).reduce((s,e)=>s+(e.series||[]).length,0);
   if(!hechas&&!confirm('No anotaste ninguna serie. ¿Terminar igual?'))return;
+  // 11/12: lo cerró sin querer dos veces → siempre pregunta.
+  if(hechas&&!confirm('¿Terminar el entreno de hoy?'))return;
   cerrarEntreno(enc,Date.now());cortarDescanso();toast('💪 Entreno guardado');window.scrollTo(0,0);}
 // Cierra un entreno guardando: fin, duración, cantidad de series, kilos totales y récords históricos batidos.
 // Si pasaron más de 15 min desde la última serie (se olvidó de tocar Terminar), termina 2 min después de esa serie.
