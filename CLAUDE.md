@@ -120,6 +120,8 @@ En la nube no hay Chrome: se usa `tools/fisico.py`, que habla directo con la bas
   es del día que termina: al cargarla (aunque sea entre las 0 y las 4 h) va con la fecha del día anterior. La app hace lo mismo sola.
   05/11: la comida va por ORDEN, no por la hora: 1.ª desayuno, 2.ª almuerzo, 3.ª merienda, 4.ª cena (aunque se atrase).
   Al cargar, usar el primer momento del día que todavía está vacío.
+- 19/12/2026: "Mirá el horario siempre": lo que manda va en la comida que corresponde a la HORA en que lo manda (o la hora que dice),
+  también lo extra (ej. galletitas a las 11:55 = desayuno, no colación). Colación sólo si no cae cerca de ninguna comida.
 - 01/11/2026: SIEMPRE hora de Argentina (UTC−3) y el día cambia normal a las 00:00 (la app usa la hora argentina aunque el aparato tenga otra).
 - 15/11/2026: EL DÍA SE CARGA ENTERO CON EL PLAN, como si lo hubiera comido (pidió: "pone el día siempre anotado como si hubiera
   comido eso; si como otra cosa te aviso"). En el primer mensaje del día, cargar todas las comidas del plan que falten como reales.
