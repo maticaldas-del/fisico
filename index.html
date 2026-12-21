@@ -165,7 +165,7 @@ body.flash::after{content:'';position:fixed;inset:0;z-index:250;pointer-events:n
 .cmp{position:relative;cursor:pointer;background:var(--bg)}
 .cmpf{overflow:hidden;aspect-ratio:2/3;background:#000;position:relative}
 .cmpwrap.uno .cmpf{aspect-ratio:3/4}
-.cmp img{width:100%;height:100%;object-fit:cover;display:block;transform-origin:50% 38%;transition:transform .2s}
+.cmp img{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;object-fit:cover;display:block;transform-origin:50% 38%;transition:transform .2s}
 .cmpf{touch-action:none;cursor:grab}
 .cmp.sel .cmpf::after{content:'';position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--accent)}
 .cmpd{display:flex;flex-direction:column;align-items:center;padding:8px 4px 2px;text-align:center}
@@ -267,8 +267,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.55';
+const APP_VERSION='1.56';
 const APP_CAMBIOS=[
+  {v:'1.56',f:'21/12',h:'11:25',c:[{n:2,t:'Comparar fotos: al arrastrar una foto ya no queda cortada con negro: se ve la foto entera.'}]},
   {v:'1.55',f:'11/12',h:'20:45',c:[{n:1,t:'Entreno: "Terminar entreno" ahora pregunta antes de cerrar, para que no se cierre sin querer.'}]},
   {v:'1.54',f:'08/12',h:'18:25',c:[{n:1,t:'Entreno terminado: al elegir cómo te sentiste se guarda (con la nota si escribiste una) y la tarjeta se va.'}]},
   {v:'1.53',f:'08/12',h:'18:00',c:[{n:3,t:'Descanso: con la app abierta, al terminar suenan 2 pitidos cortos que frenan la música un segundo y la dejan seguir. Con la app cerrada o en otra app suena la notificación del iPhone.'}]},
@@ -1457,6 +1458,12 @@ let compZoom=1,compFull=false;
 // Cada foto se puede mover (arrastrando) y agrandar/achicar (con dos dedos) para que las dos queden alineadas.
 // El ajuste de cada foto se guarda en la base (fotos/{id}.aj = {x, y: % del cuadro, z: tamaño}) y queda para siempre.
 let compMover=false,_cmpMovioT=0;const _ptr=new Map();let _mv=null;
+// 21/12: la foto entera (no recortada) del tamaño justo para llenar el cuadro; así al arrastrarla aparece lo que estaba afuera.
+function medirCmp(im){const fr=im&&im.parentElement,w=fr&&fr.clientWidth,h=fr&&fr.clientHeight,nw=im&&im.naturalWidth,nh=im&&im.naturalHeight;
+  if(!w||!h||!nw||!nh)return;const k=Math.max(w/nw,h/nh),W=nw*k,H=nh*k;
+  Object.assign(im.style,{width:W+'px',height:H+'px',left:(w-W)/2+'px',top:(h-H)/2+'px',objectFit:'fill'});}
+function medirCmps(){document.querySelectorAll('#f-comp .cmp img').forEach(medirCmp);}
+addEventListener('resize',()=>setTimeout(medirCmps,50));
 function ajDe(id){const a=((S.fotos||{})[id]||{}).aj||{};return {x:+a.x||0,y:+a.y||0,z:+a.z||1};}
 const tfFoto=(a)=>`translate(${a.x.toFixed(1)}%,${a.y.toFixed(1)}%) scale(${(a.z*compZoom).toFixed(3)})`;
 function guardarAj(id,a){const f=S.fotos&&S.fotos[id];if(!f)return;guardar('fotos/'+id,Object.assign({},f,{aj:{x:Math.round(a.x*10)/10,y:Math.round(a.y*10)/10,z:Math.round(a.z*100)/100}}));}
@@ -1467,7 +1474,7 @@ function moverDown(e){const fr=e.target.closest&&e.target.closest('#f-comp .cmpf
   if(!_mv||_mv.fr!==fr){_mv={fr,im,id:im.dataset.id,a:ajDe(im.dataset.id),movio:false};}
   _mv.ini=Object.assign({},_mv.a);_mv.p0=[..._ptr.values()].map(p=>Object.assign({},p));}
 function moverMove(e){if(!_mv||!_ptr.has(e.pointerId))return;e.preventDefault();_ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  const ps=[..._ptr.values()],w=_mv.fr.clientWidth||1,h=_mv.fr.clientHeight||1,p0=_mv.p0;
+  const ps=[..._ptr.values()],w=_mv.im.offsetWidth||_mv.fr.clientWidth||1,h=_mv.im.offsetHeight||_mv.fr.clientHeight||1,p0=_mv.p0;
   // Un toque sin mover (menos de 6 px) sigue siendo un toque: marca esa foto.
   if(!_mv.movio){if(ps.length<2&&Math.hypot(ps[0].x-p0[0].x,ps[0].y-p0[0].y)<6)return;_mv.movio=true;_mv.im.style.transition='none';}
   if(ps.length>=2&&p0.length>=2){const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)||1;_mv.a.z=Math.max(0.5,Math.min(4,_mv.ini.z*d(ps[0],ps[1])/d(p0[0],p0[1])));}
@@ -1485,7 +1492,7 @@ function pintarComparar(){
   if(fs.length<2){el.innerHTML='';return;}
   if(!compA||!S.fotos[compA])compA=fs[0].id;if(!compB||!S.fotos[compB])compB=fs[fs.length-1].id;
   const lado=(id,k,tit)=>{const x=Object.assign({id},S.fotos[id]),p=pesoDeFecha(x.f);
-    return `<div class="cmp${compLado===k&&compModo===2?' sel':''}" onclick="if(Date.now()-_cmpMovioT<500)return;compLado='${k}';pintarComparar()"><div class="cmpf"><img id="cmp-${k}" data-id="${id}" draggable="false" src="${fullCache[id]||x.mini}" alt="${tit}" style="transform:${tfFoto(ajDe(id))}"></div>
+    return `<div class="cmp${compLado===k&&compModo===2?' sel':''}" onclick="if(Date.now()-_cmpMovioT<500)return;compLado='${k}';pintarComparar()"><div class="cmpf"><img id="cmp-${k}" data-id="${id}" draggable="false" onload="medirCmp(this)" src="${fullCache[id]||x.mini}" alt="${tit}" style="transform:${tfFoto(ajDe(id))}"></div>
       <div class="cmpd"><b>${p?fmtKg(num(p.kg))+' kg':'– kg'}</b><span>${+x.f.slice(8)} ${['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][+x.f.slice(5,7)-1]} ${x.f.slice(0,4)}</span>${tit?`<span style="font-size:.72rem">${tit}</span>`:''}</div></div>`;};
   const a=S.fotos[compA],b=S.fotos[compB],pa=pesoDeFecha(a.f),pb=pesoDeFecha(b.f);
   const dif=pa&&pb?num(pb.kg)-num(pa.kg):null,dias=Math.round((new Date(b.f+'T12:00:00')-new Date(a.f+'T12:00:00'))/864e5);
@@ -1498,6 +1505,7 @@ function pintarComparar(){
       <div class="grupo"><button onclick="centrarFotos()" aria-label="Centrar">↺</button></div></div>
     <div class="mu" style="font-size:.78rem;margin:8px 0 4px">✋ Arrastrá una foto para acomodarla; con dos dedos la agrandás o achicás (se guarda sola; ↺ las centra).<br>${compModo===2?`Tocá <b>${compLado==='A'?'Antes':'Después'}</b> (marcada) y elegí abajo la foto:`:'Elegí la foto:'}</div>
     <div class="tira">${fs.map(x=>`<img src="${x.mini}" class="${x.id===compA&&compModo===2||x.id===compB?'on':''}" onclick="${compModo===1?'compB':(compLado==='A'?'compA':'compB')}='${x.id}';pintarComparar()" alt="Foto ${fechaLinda(x.f)}">`).join('')}</div></div>`;
+  medirCmps();
   for(const [k,id] of [['A',compA],['B',compB]])cargarFull(id,src=>{const im=$('cmp-'+k);if(im&&(k==='A'?compA:compB)===id)im.src=src;});
   const t=el.querySelector('.tira img.on:last-child')||el.querySelector('.tira img:last-child');if(t)t.parentNode.scrollLeft=t.parentNode.scrollWidth;
 }
