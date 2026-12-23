@@ -267,8 +267,9 @@ body.con-desc #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
 // ── LA VERSIÓN Y LOS CAMBIOS ──
 // Cada vez que se toca este archivo: se sube APP_VERSION, se agrega un renglón ARRIBA en APP_CAMBIOS (fecha y hora de
 // Argentina, en castellano llano) y se sube CACHE en sw.js. n: 1 leve · 2 mediano · 3 importante.
-const APP_VERSION='1.56';
+const APP_VERSION='1.57';
 const APP_CAMBIOS=[
+  {v:'1.57',f:'23/12',h:'20:46',c:[{n:2,t:'Aviso del descanso: ya no corta la música, la baja un momento y a los 3 segundos vuelve a su volumen.'}]},
   {v:'1.56',f:'21/12',h:'11:25',c:[{n:2,t:'Comparar fotos: al arrastrar una foto ya no queda cortada con negro: se ve la foto entera.'}]},
   {v:'1.55',f:'11/12',h:'20:45',c:[{n:1,t:'Entreno: "Terminar entreno" ahora pregunta antes de cerrar, para que no se cierre sin querer.'}]},
   {v:'1.54',f:'08/12',h:'18:25',c:[{n:1,t:'Entreno terminado: al elegir cómo te sentiste se guarda (con la nota si escribiste una) y la tarjeta se va.'}]},
@@ -988,6 +989,8 @@ function prepararAudio(){}
 // 22/11: la app no hacía ningún sonido (el audio largo del descanso le cortaba la música 3 minutos).
 // 08/12 (él): "que suene en todos lados... que corte todo durante ese segundo que suena": al terminar el descanso, con la app abierta,
 // suenan 2 pitidos cortos con la sesión de audio 'transient-solo' (frena la música ese instante y después la deja seguir).
+// 23/12 (él): "me corta la musica al completo. Quiero que la baje y en 3sg la musica vuelva": ahora 'transient' (BAJA la música, no la frena)
+// y a los 3 s vuelve a 'ambient' (la música vuelve a su volumen).
 // Nunca más el audio largo durante el descanso. Con la app cerrada o en otra app suena la notificación (sonido del iPhone).
 const SIN_SONIDO=false;
 function beepWebAudio(){if(!_audio)return;try{const t0=_audio.currentTime+0.05;for(let i=0;i<3;i++){const o=_audio.createOscillator(),g=_audio.createGain(),t=t0+i*0.35;
@@ -1008,7 +1011,7 @@ function sesionAudio(tipo){if(SIN_SONIDO)return;try{if(navigator.audioSession&&n
 function desbloquearBeep(){if(SIN_SONIDO)return;try{if(!_beepEl){_beepEl=new Audio(wavBeep());_beepEl.preload='auto';}if(_beepOk)return;sesionAudio('ambient');const a=_beepEl;a.muted=true;
   const fin=()=>{try{a.pause();a.currentTime=0;}catch(_){}a.muted=false;_beepOk=true;};const pr=a.play();if(pr&&pr.then)pr.then(fin).catch(()=>{a.muted=false;});else fin();}catch(_){}}
 let _soltarAudio=null;
-function pitar(){if(SIN_SONIDO)return;sesionAudio('transient-solo');clearTimeout(_soltarAudio);_soltarAudio=setTimeout(()=>sesionAudio('ambient'),2500);let ok=false;
+function pitar(){if(SIN_SONIDO)return;sesionAudio('transient');clearTimeout(_soltarAudio);_soltarAudio=setTimeout(()=>sesionAudio('ambient'),3000);let ok=false;
   try{if(_beepEl&&_beepOk){_beepEl.muted=false;_beepEl.volume=1;_beepEl.currentTime=0;const pr=_beepEl.play();ok=true;if(pr&&pr.catch)pr.catch(()=>beepWebAudio());}}catch(_){}
   if(!ok)beepWebAudio();}
 // Modo Fuerte: durante el descanso suena un audio "mudo" que al final trae los pitidos. Como es un audio que se está reproduciendo,

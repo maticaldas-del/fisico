@@ -67,8 +67,8 @@ Subir cada cambio a `main` con un mensaje claro.
   el servicio pone una alarma y manda un Web Push cifrado (RFC 8291 + VAPID). `/cancelar` si toca Listo o si la app está
   abierta cuando termina. `/probar` manda uno ya. `/vapid` da la llave pública.
 - 08/12 (él: "que suene en todos lados... que corte todo durante ese segundo que suena"): `SIN_SONIDO=false`. Con la app abierta,
-  al terminar el descanso suenan 2 pitidos cortos con `navigator.audioSession.type='transient-solo'` (frena la música ese instante y
-  la deja seguir) y vuelve a 'ambient'. NUNCA el audio largo durante el descanso (22/11 eso le cortaba la música los 3 minutos).
+  al terminar el descanso suenan 2 pitidos cortos con `navigator.audioSession.type='transient'` (23/12, él: "que la baje y en 3sg la musica vuelva":
+  BAJA la música, no la frena; 'transient-solo' se la cortaba del todo) y a los 3 s vuelve a 'ambient'. NUNCA el audio largo durante el descanso (22/11 eso le cortaba la música los 3 minutos).
   Con la app cerrada o en otra app: el sonido es el de la notificación del iPhone (no se puede forzar con el teléfono en silencio).
   Descanso: 3 min para todos los ejercicios (`config.descanso` 180).
 - SIN claves en el repositorio: las llaves VAPID se crean solas la primera vez adentro del servicio (Durable Object "llaves").
